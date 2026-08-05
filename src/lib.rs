@@ -1,243 +1,151 @@
-//! # ServiceStack Rust Client Library
+//! Typed Rust Client Library for consuming [ServiceStack](https://servicestack.net) APIs.
 //!
-//! `servicestack` provides a JsonServiceClient for making typed API requests to ServiceStack services.
-//! A Rust client library for ServiceStack services.
+//! Generate typed DTOs for a remote ServiceStack API with
+//! [get-dtos](https://www.npmjs.com/package/get-dtos):
 //!
-//! ## Features
+//! ```bash
+//! npx get-dtos rust https://blazor-vue.web-templates.io
+//! ```
 //!
-//! - Async/await support with tokio
-//! - JSON serialization with serde
-//! - Type-safe request/response handling
-//! - Built on reqwest for reliable HTTP communication
-//!
-//! ## Example
+//! Then send them with the client, which infers each API's Response Type from
+//! its Request DTO:
 //!
 //! ```no_run
-//! use servicestack::{ServiceStackClient, Result};
-//! use serde::{Deserialize, Serialize};
-//!
-//! #[derive(Serialize)]
-//! struct HelloRequest {
-//!     name: String,
-//! }
-//!
-//! #[derive(Deserialize)]
-//! struct HelloResponse {
-//!     result: String,
-//! }
+//! use servicestack::JsonServiceClient;
+//! # use servicestack::{IRequest, IReturn};
+//! # use serde::{Serialize, Deserialize};
+//! # #[derive(Serialize, Default)] struct Hello { name: String }
+//! # #[derive(Deserialize, Default)] struct HelloResponse { result: String }
+//! # impl IRequest for Hello { const NAME: &'static str = "Hello"; const VERB: &'static str = "GET"; }
+//! # impl IReturn for Hello { type Response = HelloResponse; }
 //!
 //! #[tokio::main]
-//! async fn main() -> Result<()> {
-//!     let client = ServiceStackClient::new("https://example.org");
-//!     let request = HelloRequest { name: "World".to_string() };
-//!     let response: HelloResponse = client.post("/hello", &request).await?;
-//!     println!("{}", response.result);
+//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     let client = JsonServiceClient::new("https://blazor-vue.web-templates.io");
+//!
+//!     let res = client.send(&Hello { name: "World".to_string() }).await?;
+//!     println!("{}", res.result);
 //!     Ok(())
 //! }
 //! ```
+//!
+//! Enable the `blocking` feature for a sync client in [`blocking`], for CLIs and
+//! scripts that don't have an async runtime.
 
-use reqwest::Client;
-use serde::{Deserialize, Serialize};
-use std::time::Duration;
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![warn(missing_docs)]
 
+pub mod client;
 pub mod error;
-pub use error::{Error, Result};
+pub mod traits;
+pub mod types;
+pub mod url;
 
-/// ServiceStack HTTP client for making requests to ServiceStack services
-#[derive(Debug, Clone)]
-pub struct ServiceStackClient {
-    base_url: String,
-    client: Client,
+mod common;
+
+#[cfg(feature = "blocking")]
+#[cfg_attr(docsrs, doc(cfg(feature = "blocking")))]
+pub mod blocking;
+
+pub use client::JsonServiceClient;
+pub use error::{Error, Result, WebServiceException};
+pub use traits::{IRequest, IReturn, IReturnVoid};
+pub use types::*;
+
+#[cfg(feature = "multipart")]
+#[cfg_attr(docsrs, doc(cfg(feature = "multipart")))]
+pub use client::UploadFile;
+
+/// HTTP GET Method
+pub const HTTP_GET: &str = "GET";
+/// HTTP POST Method
+pub const HTTP_POST: &str = "POST";
+/// HTTP PUT Method
+pub const HTTP_PUT: &str = "PUT";
+/// HTTP PATCH Method
+pub const HTTP_PATCH: &str = "PATCH";
+/// HTTP DELETE Method
+pub const HTTP_DELETE: &str = "DELETE";
+/// HTTP OPTIONS Method
+pub const HTTP_OPTIONS: &str = "OPTIONS";
+/// HTTP HEAD Method
+pub const HTTP_HEAD: &str = "HEAD";
+
+/// The base path of ServiceStack's pre-defined /api route, e.g. /api/{RequestDto}
+pub const DEFAULT_BASE_PATH: &str = "api";
+
+/// JSON Content-Type
+pub const MIME_TYPE_JSON: &str = "application/json";
+
+/// Either the typed Response of a successful API Request or the structured
+/// [`ResponseStatus`] error of a failed one, returned by
+/// [`JsonServiceClient::api`](client::JsonServiceClient::api).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ApiResult<T> {
+    /// The typed Response of a successful API Request
+    pub response: Option<T>,
+    /// The structured error of a failed API Request
+    pub error: Option<ResponseStatus>,
 }
 
-impl ServiceStackClient {
-    /// Create a new ServiceStack client with the given base URL
-    ///
-    /// # Arguments
-    ///
-    /// * `base_url` - The base URL of the ServiceStack service (e.g., <https://api.example.com>)
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// use servicestack::ServiceStackClient;
-    ///
-    /// let client = ServiceStackClient::new("https://api.example.com");
-    /// ```
-    pub fn new<S: Into<String>>(base_url: S) -> Self {
-        let client = Client::builder()
-            .timeout(Duration::from_secs(30))
-            .build()
-            .expect("Failed to build HTTP client");
-
+impl<T> ApiResult<T> {
+    /// Creates a successful result.
+    pub fn ok(response: T) -> Self {
         Self {
-            base_url: base_url.into(),
-            client,
+            response: Some(response),
+            error: None,
         }
     }
 
-    /// Build a full URL from the base URL and path
-    fn build_url(&self, path: &str) -> String {
-        format!("{}{}", self.base_url, path)
-    }
-
-    /// Send a request and deserialize the JSON response
-    async fn send_json<T>(&self, response: reqwest::Response) -> Result<T>
-    where
-        T: for<'de> Deserialize<'de>,
-    {
-        let response = response.error_for_status()?;
-        let result = response.json::<T>().await?;
-        Ok(result)
-    }
-
-    /// Create a new ServiceStack client with a custom reqwest Client
-    ///
-    /// # Arguments
-    ///
-    /// * `base_url` - The base URL of the ServiceStack service
-    /// * `client` - A pre-configured reqwest Client
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// use servicestack::ServiceStackClient;
-    /// use reqwest::Client;
-    ///
-    /// let custom_client = Client::builder()
-    ///     .timeout(std::time::Duration::from_secs(60))
-    ///     .build()
-    ///     .unwrap();
-    ///
-    /// let client = ServiceStackClient::with_client("https://api.example.com", custom_client);
-    /// ```
-    pub fn with_client<S: Into<String>>(base_url: S, client: Client) -> Self {
+    /// Creates a failed result.
+    pub fn error(error: ResponseStatus) -> Self {
         Self {
-            base_url: base_url.into(),
-            client,
+            response: None,
+            error: Some(error),
         }
     }
 
-    /// Make a GET request to the specified path
-    ///
-    /// # Arguments
-    ///
-    /// * `path` - The API endpoint path (e.g., "/hello/World")
-    ///
-    /// # Returns
-    ///
-    /// A deserialized response of type `T`
-    pub async fn get<T>(&self, path: &str) -> Result<T>
-    where
-        T: for<'de> Deserialize<'de>,
-    {
-        let url = self.build_url(path);
-        let response = self.client.get(&url).send().await?;
-        self.send_json(response).await
+    /// Whether the API Request succeeded.
+    pub fn succeeded(&self) -> bool {
+        self.error.is_none()
     }
 
-    /// Make a POST request with a JSON body
-    ///
-    /// # Arguments
-    ///
-    /// * `path` - The API endpoint path (e.g., "/hello")
-    /// * `body` - The request body to be serialized as JSON
-    ///
-    /// # Returns
-    ///
-    /// A deserialized response of type `T`
-    pub async fn post<S, T>(&self, path: &str, body: &S) -> Result<T>
-    where
-        S: Serialize,
-        T: for<'de> Deserialize<'de>,
-    {
-        let url = self.build_url(path);
-        let response = self.client.post(&url).json(body).send().await?;
-        self.send_json(response).await
+    /// Whether the API Request failed.
+    pub fn failed(&self) -> bool {
+        self.error.is_some()
     }
 
-    /// Make a PUT request with a JSON body
-    ///
-    /// # Arguments
-    ///
-    /// * `path` - The API endpoint path
-    /// * `body` - The request body to be serialized as JSON
-    ///
-    /// # Returns
-    ///
-    /// A deserialized response of type `T`
-    pub async fn put<S, T>(&self, path: &str, body: &S) -> Result<T>
-    where
-        S: Serialize,
-        T: for<'de> Deserialize<'de>,
-    {
-        let url = self.build_url(path);
-        let response = self.client.put(&url).json(body).send().await?;
-        self.send_json(response).await
+    /// The `ErrorCode` of a failed API Request.
+    pub fn error_code(&self) -> Option<&str> {
+        self.error.as_ref().map(|x| x.error_code.as_str())
     }
 
-    /// Make a DELETE request
-    ///
-    /// # Arguments
-    ///
-    /// * `path` - The API endpoint path
-    ///
-    /// # Returns
-    ///
-    /// A deserialized response of type `T`
-    pub async fn delete<T>(&self, path: &str) -> Result<T>
-    where
-        T: for<'de> Deserialize<'de>,
-    {
-        let url = self.build_url(path);
-        let response = self.client.delete(&url).send().await?;
-        self.send_json(response).await
+    /// The error message of a failed API Request.
+    pub fn error_message(&self) -> Option<&str> {
+        self.error.as_ref().map(|x| x.message.as_str())
     }
 
-    /// Make a PATCH request with a JSON body
-    ///
-    /// # Arguments
-    ///
-    /// * `path` - The API endpoint path
-    /// * `body` - The request body to be serialized as JSON
-    ///
-    /// # Returns
-    ///
-    /// A deserialized response of type `T`
-    pub async fn patch<S, T>(&self, path: &str, body: &S) -> Result<T>
-    where
-        S: Serialize,
-        T: for<'de> Deserialize<'de>,
-    {
-        let url = self.build_url(path);
-        let response = self.client.patch(&url).json(body).send().await?;
-        self.send_json(response).await
+    /// The validation error message for `field_name`, if it has one.
+    pub fn field_error(&self, field_name: &str) -> Option<&str> {
+        self.error.as_ref().and_then(|x| x.field_error(field_name))
     }
 
-    /// Get the base URL of this client
-    pub fn base_url(&self) -> &str {
-        &self.base_url
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_client_creation() {
-        let client = ServiceStackClient::new("https://api.example.com");
-        assert_eq!(client.base_url(), "https://api.example.com");
+    /// The typed Response of a successful API Request.
+    pub fn response(&self) -> Option<&T> {
+        self.response.as_ref()
     }
 
-    #[test]
-    fn test_client_with_custom_client() {
-        let custom_client = Client::builder()
-            .timeout(Duration::from_secs(60))
-            .build()
-            .unwrap();
-        
-        let client = ServiceStackClient::with_client("https://api.example.com", custom_client);
-        assert_eq!(client.base_url(), "https://api.example.com");
+    /// Converts this result into a [`Result`].
+    #[allow(clippy::result_large_err)]
+    pub fn into_result(self) -> std::result::Result<T, ResponseStatus> {
+        match (self.response, self.error) {
+            (Some(response), None) => Ok(response),
+            (_, Some(error)) => Err(error),
+            (None, None) => Err(ResponseStatus {
+                error_code: "NoResponse".to_string(),
+                message: "No Response was returned".to_string(),
+                ..Default::default()
+            }),
+        }
     }
 }

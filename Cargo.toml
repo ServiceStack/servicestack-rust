@@ -2,21 +2,34 @@
 name = "servicestack"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.75"
 authors = ["ServiceStack"]
-description = "ServiceStack Rust Client Library - JsonServiceClient for making typed API requests"
+description = "Typed Rust Client Library for consuming ServiceStack APIs"
 license = "MIT"
 repository = "https://github.com/ServiceStack/servicestack-rust"
-keywords = ["servicestack", "rest", "api", "client", "json"]
-categories = ["web-programming::http-client"]
+homepage = "https://servicestack.net"
+documentation = "https://docs.rs/servicestack"
+readme = "README.md"
+keywords = ["servicestack", "api", "client", "rest", "json"]
+categories = ["web-programming::http-client", "api-bindings"]
+
+[features]
+default = []
+# Sync client in servicestack::blocking, for CLIs and scripts without an async runtime
+blocking = ["reqwest/blocking"]
+# multipart/form-data file uploads
+multipart = ["reqwest/multipart"]
 
 [dependencies]
-reqwest = { version = "0.12", features = ["json"] }
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["json", "charset", "http2", "cookies", "rustls-tls"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-tokio = { version = "1", features = ["full"] }
-thiserror = "1.0"
-async-trait = "0.1"
+thiserror = "2.0"
 
 [dev-dependencies]
-tokio-test = "0.4"
-mockito = "1.4"
+mockito = "1.5"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[package.metadata.docs.rs]
+all-features = true

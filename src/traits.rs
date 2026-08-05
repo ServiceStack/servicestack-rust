@@ -1,47 +1,42 @@
+//! Traits implemented by generated Request DTOs.
+
 use serde::{de::DeserializeOwned, Serialize};
 
-/// Trait for ServiceStack request DTOs
+/// Implemented by all Request DTOs, providing the Request DTO Name used in
+/// ServiceStack's pre-defined routes and the HTTP Method it should be sent with.
 ///
-/// Implement this trait on your request types to specify the response type
-/// and the API endpoint path.
-pub trait ServiceStackRequest: Serialize {
-    /// The response type for this request
-    type Response: ServiceStackResponse;
-
-    /// Returns the API endpoint path for this request
-    ///
-    /// Example: "/hello" or "/users/search"
-    fn path(&self) -> String;
-
-    /// Returns the HTTP method for this request (defaults to POST)
-    fn method(&self) -> HttpMethod {
-        HttpMethod::Post
-    }
-}
-
-/// Trait for ServiceStack response DTOs
+/// Generated DTOs implement it for you:
 ///
-/// Implement this trait on your response types to enable deserialization
-pub trait ServiceStackResponse: DeserializeOwned {}
+/// ```
+/// use servicestack::{IRequest, IReturn};
+/// use serde::{Serialize, Deserialize};
+///
+/// #[derive(Serialize, Default)]
+/// pub struct Hello { pub name: String }
+///
+/// #[derive(Deserialize, Default)]
+/// pub struct HelloResponse { pub result: String }
+///
+/// impl IRequest for Hello {
+///     const NAME: &'static str = "Hello";
+///     const VERB: &'static str = "GET";
+/// }
+/// impl IReturn for Hello { type Response = HelloResponse; }
+/// ```
+pub trait IRequest: Serialize {
+    /// Request DTO Name, e.g. the `Hello` in /api/Hello
+    const NAME: &'static str;
 
-/// HTTP methods supported by ServiceStack
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HttpMethod {
-    Get,
-    Post,
-    Put,
-    Delete,
-    Patch,
+    /// HTTP Method this Request DTO should be sent with
+    const VERB: &'static str = crate::HTTP_POST;
 }
 
-impl HttpMethod {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            HttpMethod::Get => "GET",
-            HttpMethod::Post => "POST",
-            HttpMethod::Put => "PUT",
-            HttpMethod::Delete => "DELETE",
-            HttpMethod::Patch => "PATCH",
-        }
-    }
+/// Implemented by Request DTOs that return a typed Response, letting the client
+/// infer the Response Type from the Request DTO.
+pub trait IReturn: IRequest {
+    /// The Response Type returned by this Request DTO
+    type Response: DeserializeOwned;
 }
+
+/// Implemented by Request DTOs that don't return a Response Body.
+pub trait IReturnVoid: IRequest {}

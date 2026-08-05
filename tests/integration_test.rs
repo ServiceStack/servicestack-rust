@@ -1,202 +1,227 @@
-use mockito::{Server, ServerGuard};
-use serde::{Deserialize, Serialize};
-use servicestack::{JsonServiceClient, ServiceStackRequest, ServiceStackResponse};
+//! Integration tests against the live <https://test.servicestack.net> Services:
+//!
+//! ```bash
+//! cargo test --all-features -- --ignored
+//! ```
+//!
+//! Use SERVICESTACK_TEST_URL to run them against a different ServiceStack instance.
 
-#[derive(Serialize, Debug)]
-struct HelloRequest {
+use serde::{Deserialize, Serialize};
+use servicestack::{IRequest, IReturn, JsonServiceClient, ResponseStatus};
+
+fn test_url() -> String {
+    std::env::var("SERVICESTACK_TEST_URL")
+        .unwrap_or_else(|_| "https://test.servicestack.net".to_string())
+}
+
+// Hand-written DTOs matching the remote Services, generated DTOs have the same shape.
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct Hello {
     name: String,
 }
 
-impl ServiceStackRequest for HelloRequest {
+impl IRequest for Hello {
+    const NAME: &'static str = "Hello";
+    const VERB: &'static str = servicestack::HTTP_GET;
+}
+impl IReturn for Hello {
     type Response = HelloResponse;
-
-    fn path(&self) -> String {
-        "/hello".to_string()
-    }
 }
 
-#[derive(Deserialize, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
 struct HelloResponse {
     result: String,
 }
 
-impl ServiceStackResponse for HelloResponse {}
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct ThrowValidation {
+    age: i32,
+    email: String,
+}
 
-#[tokio::test]
-async fn test_post_request() {
-    let mut server = Server::new_async().await;
-    let mock = server
-        .mock("POST", "/hello")
-        .with_status(200)
-        .with_header("content-type", "application/json")
-        .with_body(r#"{"result":"Hello, World!"}"#)
-        .create_async()
-        .await;
+impl IRequest for ThrowValidation {
+    const NAME: &'static str = "ThrowValidation";
+    const VERB: &'static str = servicestack::HTTP_POST;
+}
+impl IReturn for ThrowValidation {
+    type Response = ThrowValidationResponse;
+}
 
-    let client = JsonServiceClient::new(server.url());
-    let request = HelloRequest {
-        name: "World".to_string(),
-    };
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct ThrowValidationResponse {
+    age: i32,
+    email: String,
+    response_status: Option<ResponseStatus>,
+}
 
-    let response: HelloResponse = client.post(request).await.unwrap();
-    assert_eq!(response.result, "Hello, World!");
-    mock.assert_async().await;
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct ThrowType {
+    #[serde(rename = "type")]
+    error_type: String,
+    message: String,
+}
+
+impl IRequest for ThrowType {
+    const NAME: &'static str = "ThrowType";
+    const VERB: &'static str = servicestack::HTTP_GET;
+}
+impl IReturn for ThrowType {
+    type Response = ThrowTypeResponse;
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct ThrowTypeResponse {
+    response_status: Option<ResponseStatus>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct HelloSecure {
+    name: String,
+}
+
+impl IRequest for HelloSecure {
+    const NAME: &'static str = "HelloSecure";
+    const VERB: &'static str = servicestack::HTTP_GET;
+}
+impl IReturn for HelloSecure {
+    type Response = HelloResponse;
 }
 
 #[tokio::test]
-async fn test_get_request() {
-    let mut server = Server::new_async().await;
-    let mock = server
-        .mock("GET", "/hello")
-        .with_status(200)
-        .with_header("content-type", "application/json")
-        .with_body(r#"{"result":"Hello, World!"}"#)
-        .create_async()
-        .await;
-
-    let client = JsonServiceClient::new(server.url());
-    let request = HelloRequest {
-        name: "World".to_string(),
-    };
-
-    let response: HelloResponse = client.get(request).await.unwrap();
-    assert_eq!(response.result, "Hello, World!");
-    mock.assert_async().await;
-}
-
-#[tokio::test]
-async fn test_bearer_token_authentication() {
-    let mut server = Server::new_async().await;
-    let mock = server
-        .mock("POST", "/hello")
-        .match_header("Authorization", "Bearer test-token-123")
-        .with_status(200)
-        .with_header("content-type", "application/json")
-        .with_body(r#"{"result":"Authenticated!"}"#)
-        .create_async()
-        .await;
-
-    let mut client = JsonServiceClient::new(server.url());
-    client.set_bearer_token("test-token-123");
-
-    let request = HelloRequest {
-        name: "World".to_string(),
-    };
-
-    let response: HelloResponse = client.post(request).await.unwrap();
-    assert_eq!(response.result, "Authenticated!");
-    mock.assert_async().await;
-}
-
-#[tokio::test]
-async fn test_api_error_handling() {
-    let mut server = Server::new_async().await;
-    let mock = server
-        .mock("POST", "/hello")
-        .with_status(404)
-        .with_body("Not Found")
-        .create_async()
-        .await;
-
-    let client = JsonServiceClient::new(server.url());
-    let request = HelloRequest {
-        name: "World".to_string(),
-    };
-
-    let result = client.post(request).await;
-    assert!(result.is_err());
-
-    if let Err(e) = result {
-        match e {
-            servicestack::ServiceStackError::ApiError { status, message } => {
-                assert_eq!(status, 404);
-                assert_eq!(message, "Not Found");
-            }
-            _ => panic!("Expected ApiError"),
-        }
-    }
-    mock.assert_async().await;
-}
-
-#[derive(Serialize, Debug)]
-struct SearchRequest {
-    query: String,
-    limit: u32,
-}
-
-impl ServiceStackRequest for SearchRequest {
-    type Response = SearchResponse;
-
-    fn path(&self) -> String {
-        "/search".to_string()
-    }
-
-    fn method(&self) -> servicestack::HttpMethod {
-        servicestack::HttpMethod::Put
-    }
-}
-
-#[derive(Deserialize, Debug, PartialEq)]
-struct SearchResponse {
-    results: Vec<String>,
-}
-
-impl ServiceStackResponse for SearchResponse {}
-
-#[tokio::test]
-async fn test_custom_http_method() {
-    let mut server = Server::new_async().await;
-    let mock = server
-        .mock("PUT", "/search")
-        .with_status(200)
-        .with_header("content-type", "application/json")
-        .with_body(r#"{"results":["result1","result2"]}"#)
-        .create_async()
-        .await;
-
-    let client = JsonServiceClient::new(server.url());
-    let request = SearchRequest {
-        query: "test".to_string(),
-        limit: 10,
-    };
-
-    let response: SearchResponse = client.send(request).await.unwrap();
-    assert_eq!(response.results, vec!["result1", "result2"]);
-    mock.assert_async().await;
-}
-
-#[tokio::test]
-async fn test_raw_request_method() {
-    let mut server = Server::new_async().await;
-    let mock = server
-        .mock("POST", "/custom")
-        .with_status(200)
-        .with_header("content-type", "application/json")
-        .with_body(r#"{"result":"Custom response"}"#)
-        .create_async()
-        .await;
-
-    let client = JsonServiceClient::new(server.url());
-
-    #[derive(Serialize)]
-    struct CustomRequest {
-        data: String,
-    }
-
-    #[derive(Deserialize)]
-    struct CustomResponse {
-        result: String,
-    }
-
-    let request = CustomRequest {
-        data: "test".to_string(),
-    };
-
-    let response: CustomResponse = client
-        .request("POST", "/custom", Some(&request))
+#[ignore = "integration test, run with --ignored"]
+async fn sends_typed_request() {
+    let client = JsonServiceClient::new(&test_url());
+    let res = client
+        .send(&Hello {
+            name: "World".to_string(),
+        })
         .await
-        .unwrap();
+        .expect("Hello failed");
 
-    assert_eq!(response.result, "Custom response");
-    mock.assert_async().await;
+    assert_eq!(res.result, "Hello, World!");
+}
+
+#[tokio::test]
+#[ignore = "integration test, run with --ignored"]
+async fn returns_validation_errors() {
+    let client = JsonServiceClient::new(&test_url());
+    let err = client
+        .send(&ThrowValidation::default())
+        .await
+        .expect_err("expected validation errors");
+
+    assert_eq!(err.status_code(), Some(400));
+    assert!(err.is_validation_error());
+    assert!(err
+        .field_error("Age")
+        .unwrap_or_default()
+        .contains("must be between 1 and 120"));
+    assert!(err.field_error("Email").is_some());
+}
+
+#[tokio::test]
+#[ignore = "integration test, run with --ignored"]
+async fn returns_error_status_codes() {
+    let client = JsonServiceClient::new(&test_url());
+    let err = client
+        .send(&ThrowType {
+            error_type: "NotFound".to_string(),
+            message: "Not Here".to_string(),
+        })
+        .await
+        .expect_err("expected an error");
+
+    assert!(err.is_not_found());
+    assert_eq!(err.error_code(), Some("NotFound"));
+    assert_eq!(err.error_message(), Some("Not Here"));
+}
+
+#[tokio::test]
+#[ignore = "integration test, run with --ignored"]
+async fn requires_authentication() {
+    let client = JsonServiceClient::new(&test_url());
+    let api = client
+        .api(&HelloSecure {
+            name: "World".to_string(),
+        })
+        .await;
+
+    assert!(api.failed());
+    assert_eq!(api.error_code(), Some("Unauthorized"));
+}
+
+#[tokio::test]
+#[ignore = "integration test, run with --ignored"]
+async fn authenticates_then_calls_secure_service() {
+    let client = JsonServiceClient::new(&test_url());
+    let auth = client
+        .authenticate("test", "test")
+        .await
+        .expect("authenticate failed");
+    assert_eq!(auth.user_name, "test");
+
+    // The authenticated Session is maintained in the client's cookie jar
+    let res = client
+        .send(&HelloSecure {
+            name: "World".to_string(),
+        })
+        .await
+        .expect("HelloSecure failed");
+
+    assert_eq!(res.result, "Hello, World!");
+}
+
+#[tokio::test]
+#[ignore = "integration test, run with --ignored"]
+async fn sends_batched_requests() {
+    let client = JsonServiceClient::new(&test_url());
+    let responses = client
+        .send_all(&[
+            Hello {
+                name: "A".to_string(),
+            },
+            Hello {
+                name: "B".to_string(),
+            },
+        ])
+        .await
+        .expect("send_all failed");
+
+    assert_eq!(responses.len(), 2);
+    assert_eq!(responses[0].result, "Hello, A!");
+    assert_eq!(responses[1].result, "Hello, B!");
+}
+
+#[tokio::test]
+#[ignore = "integration test, run with --ignored"]
+async fn sends_request_to_custom_route() {
+    let client = JsonServiceClient::new(&test_url());
+    let res: HelloResponse = client
+        .get_url("/hello/World")
+        .await
+        .expect("get_url failed");
+
+    assert_eq!(res.result, "Hello, World!");
+}
+
+#[cfg(feature = "blocking")]
+#[test]
+#[ignore = "integration test, run with --ignored"]
+fn blocking_client_sends_typed_request() {
+    let client = servicestack::blocking::JsonServiceClient::new(&test_url());
+    let res = client
+        .send(&Hello {
+            name: "World".to_string(),
+        })
+        .expect("Hello failed");
+
+    assert_eq!(res.result, "Hello, World!");
 }

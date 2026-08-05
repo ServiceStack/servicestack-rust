@@ -1,163 +1,265 @@
-# ServiceStack Rust Client Library
+# servicestack-rust
 
-A Rust client library for making typed API requests to [ServiceStack](https://servicestack.net/) services.
+Typed Rust Client Library for consuming [ServiceStack](https://servicestack.net) APIs.
 
-## Features
+- Typed Request/Response DTOs, generated from any ServiceStack API
+- Response Types inferred from the Request DTO — no turbofish, no `serde_json::Value`
+- Structured `ResponseStatus` errors with field validation errors
+- Auth with Basic Auth, API Keys, JWT Bearer Tokens, Refresh Tokens and Session Cookies
+- Batched Requests, one-way Requests and multipart file uploads
+- Async by default, with an optional sync client in `servicestack::blocking`
 
-- 🚀 **Type-safe API requests** - Use Rust DTOs for compile-time safety
-- 🔄 **Full HTTP method support** - GET, POST, PUT, DELETE, PATCH
-- 🔐 **Bearer token authentication** - Built-in support for authentication
-- ⚡ **Async/await** - Built on tokio and reqwest for async operations
-- 🎯 **ServiceStack conventions** - Follows ServiceStack's REST API patterns
-- 🛠️ **Customizable** - Flexible configuration options
-A Rust client library for ServiceStack services, providing type-safe HTTP communication with async/await support.
+## Install
 
-[![Crates.io](https://img.shields.io/crates/v/servicestack.svg)](https://crates.io/crates/servicestack)
-[![Documentation](https://docs.rs/servicestack/badge.svg)](https://docs.rs/servicestack)
-[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+```bash
+cargo add servicestack
+```
 
-## Features
-
-- 🚀 **Async/await support** - Built on tokio for efficient async operations
-- 📦 **Type-safe** - Leverages Rust's type system with serde for serialization
-- 🔧 **Flexible** - Support for all HTTP methods (GET, POST, PUT, DELETE, PATCH)
-- 🛡️ **Reliable** - Built on reqwest for robust HTTP communication
-- 📖 **Well-documented** - Comprehensive API documentation and examples
-
-## Installation
-
-Add this to your `Cargo.toml`:
+Or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-servicestack = "0.1.0"
-tokio = { version = "1.0", features = ["full"] }
-serde = { version = "1.0", features = ["derive"] }
+servicestack = "0.1"
+serde = { version = "1", features = ["derive"] }
 ```
 
-## Quick Start
+Requires Rust 1.75+.
 
-```rust
-use servicestack::{ServiceStackClient, Result};
-use serde::{Deserialize, Serialize};
+### Features
 
-#[derive(Serialize)]
-struct HelloRequest {
-    name: String,
+| Feature     | Description                                                  |
+|-------------|--------------------------------------------------------------|
+| `blocking`  | Sync client in `servicestack::blocking` for CLIs and scripts |
+| `multipart` | `multipart/form-data` file uploads                           |
+
+```toml
+servicestack = { version = "0.1", features = ["blocking"] }
+```
+
+## Generate Typed DTOs
+
+Generate the Rust DTOs of any ServiceStack API with the [get-dtos](https://www.npmjs.com/package/get-dtos) tool:
+
+```bash
+npx get-dtos rust https://blazor-vue.web-templates.io
+```
+
+Which downloads a `dtos.rs` containing the typed DTOs of the remote API:
+
+```rust,ignore
+use servicestack::*;
+use serde::{Serialize, Deserialize};
+
+// @Route("/hello/{Name}")
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct Hello {
+    pub name: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct HelloResponse {
-    result: String,
+impl IRequest for Hello {
+    const NAME: &'static str = "Hello";
+    const VERB: &'static str = "GET";
 }
+impl IReturn for Hello { type Response = HelloResponse; }
+```
+
+The generated `IRequest`/`IReturn` impls are what let the client infer each API's
+Response Type and the HTTP Method it should be sent with.
+
+## Usage
+
+```rust,ignore
+use servicestack::JsonServiceClient;
+mod dtos; use dtos::*;
 
 #[tokio::main]
-async fn main() -> Result<()> {
-    // Create a new client
-    let client = ServiceStackClient::new("https://example.org");
-    
-    // Make a POST request
-    let request = HelloRequest { 
-        name: "World".to_string() 
-    };
-    let response: HelloResponse = client.post("/hello", &request).await?;
-    
-    println!("{}", response.result);
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let client = JsonServiceClient::new("https://blazor-vue.web-templates.io");
+
+    let res = client.send(&Hello { name: Some("World".into()) }).await?; // res is a HelloResponse
+    println!("{}", res.result);
     Ok(())
 }
 ```
 
-## Usage Examples
+`send` uses the HTTP Method the API is annotated with, use `get`, `post`, `put`,
+`patch` or `delete` to send a Request DTO with a specific HTTP Method:
 
-### GET Request
+```rust,ignore
+let res = client.post(&Hello { name: Some("World".into()) }).await?;
+```
 
-```rust
-use servicestack::{ServiceStackClient, Result};
-use serde::Deserialize;
+APIs that don't return a Response Body are sent with `send_void`:
 
-#[derive(Deserialize)]
-struct User {
-    id: u64,
-    name: String,
-}
+```rust,ignore
+client.send_void(&DeleteBooking { id: 1 }).await?;
+```
 
-async fn get_user(client: &ServiceStackClient, id: u64) -> Result<User> {
-    client.get(&format!("/users/{}", id)).await
+### Sync client
+
+Enable the `blocking` feature for the same API without `async`/`await`:
+
+```rust,ignore
+use servicestack::blocking::JsonServiceClient;
+
+let client = JsonServiceClient::new("https://blazor-vue.web-templates.io");
+let res = client.send(&Hello { name: Some("World".into()) })?;
+```
+
+### AutoQuery
+
+AutoQuery APIs return a typed `QueryResponse<T>`, with the query params of their
+base type flattened into the Request DTO:
+
+```rust,ignore
+use servicestack::QueryDb;
+
+let res = client.send(&QueryBookings {
+    query_db: QueryDb { take: Some(5), order_by_desc: Some("id".into()), ..Default::default() },
+    ..Default::default()
+}).await?;
+
+for booking in res.results { // booking is a Booking
+    println!("{} {}", booking.id, booking.name);
 }
 ```
 
-### POST Request
+### Error Handling
 
-```rust
-use servicestack::{ServiceStackClient, Result};
-use serde::{Deserialize, Serialize};
+Failed API Requests return an `Error` containing the HTTP Status Code and the
+API's structured `ResponseStatus`:
 
-#[derive(Serialize)]
-struct CreateUserRequest {
-    name: String,
-    email: String,
-}
-
-#[derive(Deserialize)]
-struct CreateUserResponse {
-    id: u64,
-    name: String,
-}
-
-async fn create_user(client: &ServiceStackClient) -> Result<CreateUserResponse> {
-    let request = CreateUserRequest {
-        name: "John Doe".to_string(),
-        email: "john@example.com".to_string(),
-    };
-    client.post("/users", &request).await
+```rust,ignore
+match client.send(&CreateBooking::default()).await {
+    Ok(res) => println!("{}", res.id),
+    Err(err) => {
+        println!("{:?}", err.status_code());         // Some(400)
+        println!("{:?}", err.error_code());          // Some("NotEmpty")
+        println!("{:?}", err.error_message());       // Some("'Name' must not be empty.")
+        println!("{:?}", err.field_error("Name"));   // Some("'Name' must not be empty.")
+        println!("{}", err.is_unauthorized());       // false
+    }
 }
 ```
 
-### Custom Client Configuration
+Alternatively `api` returns errors in its result instead of a separate `Err`:
 
-```rust
-use servicestack::ServiceStackClient;
-use reqwest::Client;
-use std::time::Duration;
-
-let custom_client = Client::builder()
-    .timeout(Duration::from_secs(60))
-    .build()
-    .unwrap();
-
-let client = ServiceStackClient::with_client(
-    "https://api.example.com",
-    custom_client
-);
+```rust,ignore
+let api = client.api(&CreateBooking::default()).await;
+if api.failed() {
+    println!("{:?} {:?}", api.error_code(), api.field_error("Name"));
+} else {
+    println!("{}", api.response().unwrap().id);
+}
 ```
 
-## API Documentation
+### Authentication
 
-Generate and view the documentation:
+API Keys and JWTs are sent in the Bearer Token Authorization header:
+
+```rust,ignore
+let mut client = JsonServiceClient::new("https://example.org");
+client.set_bearer_token("ak-87949de37e894627a9f6173154e7cafa");
+```
+
+HTTP Basic Auth credentials:
+
+```rust,ignore
+client.set_credentials("username", "password");
+```
+
+Sign in with ServiceStack's Authenticate API, which maintains the authenticated
+Session in the client's cookie jar and uses any Bearer Token the Server returns:
+
+```rust,ignore
+let auth = client.authenticate("username", "password").await?;
+```
+
+When a Refresh Token is configured, expired Bearer Tokens are transparently
+refreshed and the failed Request retried:
+
+```rust,ignore
+client.set_refresh_token(&refresh_token);
+```
+
+### Batched Requests
+
+```rust,ignore
+let responses = client.send_all(&[
+    Hello { name: Some("A".into()) },
+    Hello { name: Some("B".into()) },
+]).await?;
+```
+
+Or send a Request to a one-way endpoint that ignores its Response:
+
+```rust,ignore
+client.publish(&Hello { name: Some("World".into()) }).await?;
+```
+
+### File Uploads
+
+Enable the `multipart` feature:
+
+```rust,ignore
+use servicestack::UploadFile;
+
+let res = client.post_files_with_request(&UploadPhoto { album: "Holiday".into() }, vec![
+    UploadFile {
+        field_name: "file".into(),
+        file_name: "photo.png".into(),
+        content_type: Some("image/png".into()),
+        data: std::fs::read("photo.png")?,
+    },
+]).await?;
+```
+
+### Custom URLs
+
+```rust,ignore
+let res: HelloResponse = client.get_url("/hello/World").await?;
+let res: HelloResponse = client.post_url("/hello", &Hello { name: Some("World".into()) }).await?;
+let csv: String = client.get_url_string("/api/QueryBookings.csv").await?;
+```
+
+### Client Configuration
+
+```rust,ignore
+let mut client = JsonServiceClient::new("https://example.org");
+client.set_header("X-Custom", "Value");
+client.set_user_agent("my-app/1.0");
+
+// Or supply a pre-configured reqwest Client for timeouts, proxies and TLS
+let http = reqwest::Client::builder()
+    .timeout(std::time::Duration::from_secs(30))
+    .build()?;
+let client = JsonServiceClient::with_client("https://example.org", http);
+```
+
+`JsonServiceClient::new` sends Requests to ServiceStack's pre-defined `/api`
+route. Use `JsonServiceClient::new_json_service_client` for older ServiceStack
+instances that only have the `/json/reply` routes enabled, or `set_base_path`
+for a custom base path.
+
+## Examples
+
+- [examples/hello.rs](examples/hello.rs) — async: typed APIs, batched Requests,
+  validation errors and authentication
+- [examples/hello_blocking.rs](examples/hello_blocking.rs) — the sync client
 
 ```bash
-cargo doc --open
+cargo run --example hello
+cargo run --example hello_blocking --features blocking
 ```
 
-## ServiceStack DTOs
+## Tests
 
-This library works seamlessly with ServiceStack's Add ServiceStack Reference feature. You can generate Rust DTOs from your ServiceStack services and use them directly with this client.
-
-Learn more about ServiceStack's typed client patterns at [docs.servicestack.net](https://docs.servicestack.net/).
-
-## License
-
-This project is licensed under the MIT License.
-For detailed API documentation, visit [docs.rs/servicestack](https://docs.rs/servicestack).
+```bash
+cargo test --all-features              # unit tests
+cargo test --all-features -- --ignored # integration tests against test.servicestack.net
+```
 
 ## License
 
-This project is licensed under the BSD-3-Clause License - see the LICENSE file for details.
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## About ServiceStack
-
-[ServiceStack](https://servicestack.net) is a simple, fast, versatile and highly-productive full-featured Web and Web Services Framework.
+MIT. See [LICENSE](LICENSE).

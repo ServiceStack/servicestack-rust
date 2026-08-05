@@ -1,349 +1,467 @@
-use crate::error::{Result, ServiceStackError};
-use crate::traits::ServiceStackRequest;
-use reqwest::Client;
-use serde::{de::DeserializeOwned, Serialize};
+//! Async client for consuming ServiceStack APIs.
+
+use crate::common::{deserialize_response, to_error, to_error_status, ClientCore};
+#[cfg(feature = "multipart")]
+use crate::error::Error;
+use crate::error::Result;
+use crate::traits::{IRequest, IReturn, IReturnVoid};
+use crate::types::{AuthenticateResponse, GetAccessToken};
+use crate::url::{append_query_string, has_request_body};
+use crate::{ApiResult, Authenticate, HTTP_DELETE, HTTP_GET, HTTP_PATCH, HTTP_POST, HTTP_PUT};
+use serde::de::DeserializeOwned;
+use serde::Serialize;
 use std::time::Duration;
 
-/// JsonServiceClient for making typed API requests to ServiceStack services
+#[cfg(feature = "multipart")]
+use crate::MIME_TYPE_JSON;
+
+/// A file uploaded in a `multipart/form-data` Request.
+#[cfg(feature = "multipart")]
+#[cfg_attr(docsrs, doc(cfg(feature = "multipart")))]
+#[derive(Debug, Clone)]
+pub struct UploadFile {
+    /// Field name of the file in the multipart Request, defaults to "file"
+    pub field_name: String,
+    /// File name of the uploaded file
+    pub file_name: String,
+    /// Content-Type of the uploaded file, detected by the Server when empty
+    pub content_type: Option<String>,
+    /// Contents of the uploaded file
+    pub data: Vec<u8>,
+}
+
+/// Async client for consuming ServiceStack APIs.
 ///
-/// This client handles serialization of request DTOs and deserialization of response DTOs,
-/// following ServiceStack's conventions for REST API endpoints.
-///
-/// # Example
-///
-/// ```no_run
-/// use servicestack::JsonServiceClient;
-///
-/// let client = JsonServiceClient::new("https://api.example.com");
-/// ```
-#[derive(Clone)]
+/// The client is cheap to clone and safe to share between tasks — clones share
+/// the same connection pool, cookie jar and auth tokens.
+#[derive(Debug, Clone)]
 pub struct JsonServiceClient {
-    base_url: String,
-    http_client: Client,
-    bearer_token: Option<String>,
+    core: ClientCore,
+    http: reqwest::Client,
 }
 
 impl JsonServiceClient {
-    /// Creates a new JsonServiceClient with the specified base URL
-    ///
-    /// # Arguments
-    ///
-    /// * `base_url` - The base URL of the ServiceStack API (e.g., "https://api.example.com")
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// use servicestack::JsonServiceClient;
-    ///
-    /// let client = JsonServiceClient::new("https://api.example.com");
-    /// ```
-    pub fn new(base_url: impl Into<String>) -> Self {
-        let http_client = Client::builder()
-            .timeout(Duration::from_secs(30))
+    /// Creates a client that sends Requests to ServiceStack's pre-defined /api
+    /// route, e.g. `https://example.org/api/{RequestDto}`
+    pub fn new(base_url: &str) -> Self {
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(60))
+            .cookie_store(true)
             .build()
-            .expect("Failed to create HTTP client");
+            .expect("failed to build reqwest client");
+        Self::with_client(base_url, http)
+    }
 
+    /// Creates a client that sends Requests to ServiceStack's pre-defined
+    /// /json/reply route, for older ServiceStack instances that don't have the
+    /// /api route enabled.
+    pub fn new_json_service_client(base_url: &str) -> Self {
+        let mut client = Self::new(base_url);
+        client.set_base_path("");
+        client
+    }
+
+    /// Creates a client using a pre-configured [`reqwest::Client`], for
+    /// customizing timeouts, proxies, TLS or redirect policies.
+    pub fn with_client(base_url: &str, http: reqwest::Client) -> Self {
         Self {
-            base_url: base_url.into().trim_end_matches('/').to_string(),
-            http_client,
-            bearer_token: None,
+            core: ClientCore::new(base_url),
+            http,
         }
     }
 
-    /// Creates a new JsonServiceClient with a custom reqwest Client
-    ///
-    /// This allows you to configure the HTTP client with custom settings
-    ///
-    /// # Arguments
-    ///
-    /// * `base_url` - The base URL of the ServiceStack API
-    /// * `http_client` - A configured reqwest Client
-    pub fn with_client(base_url: impl Into<String>, http_client: Client) -> Self {
-        Self {
-            base_url: base_url.into().trim_end_matches('/').to_string(),
-            http_client,
-            bearer_token: None,
+    /// The Base URL of the remote ServiceStack instance.
+    pub fn base_url(&self) -> &str {
+        &self.core.base_url
+    }
+
+    /// The base URL Request DTOs are sent to, e.g. `https://example.org/api`
+    pub fn reply_base_url(&self) -> &str {
+        &self.core.reply_base_url
+    }
+
+    /// Changes the base path Request DTOs are sent to, e.g. "api".
+    /// Use an empty `base_path` for the /json/reply pre-defined routes.
+    pub fn set_base_path(&mut self, base_path: &str) -> &mut Self {
+        self.core.set_base_path(base_path);
+        self
+    }
+
+    /// Sets the JWT or API Key sent in the Bearer Authorization header.
+    pub fn set_bearer_token(&mut self, token: &str) -> &mut Self {
+        self.core.set_bearer_token(Some(token.to_string()));
+        self
+    }
+
+    /// The Bearer Token sent with each Request.
+    pub fn bearer_token(&self) -> Option<String> {
+        self.core.bearer_token()
+    }
+
+    /// Sets the Refresh Token used to fetch a new Bearer Token when a Request
+    /// returns 401 Unauthorized.
+    pub fn set_refresh_token(&mut self, token: &str) -> &mut Self {
+        self.core.set_refresh_token(Some(token.to_string()));
+        self
+    }
+
+    /// Sets the UserName and Password sent in the HTTP Basic Auth header.
+    pub fn set_credentials(&mut self, user_name: &str, password: &str) -> &mut Self {
+        self.core
+            .set_credentials(Some(user_name.to_string()), Some(password.to_string()));
+        self
+    }
+
+    /// Sets a HTTP Header sent with each Request.
+    pub fn set_header(&mut self, name: &str, value: &str) -> &mut Self {
+        self.core
+            .headers
+            .insert(name.to_string(), value.to_string());
+        self
+    }
+
+    /// Sets the User-Agent sent with each Request.
+    pub fn set_user_agent(&mut self, user_agent: &str) -> &mut Self {
+        self.core.user_agent = Some(user_agent.to_string());
+        self
+    }
+
+    /// Sets the URL used to fetch a new Access Token from the Refresh Token,
+    /// defaults to this client's GetAccessToken API.
+    pub fn set_refresh_token_uri(&mut self, uri: &str) -> &mut Self {
+        self.core.refresh_token_uri = Some(uri.to_string());
+        self
+    }
+
+    // ── Typed API ──
+
+    /// Sends a Request DTO with the HTTP Method it's annotated with, returning
+    /// its typed Response.
+    pub async fn send<T: IReturn>(&self, request: &T) -> Result<T::Response> {
+        self.send_dto(T::VERB, request).await
+    }
+
+    /// Sends a Request DTO with a GET Request.
+    pub async fn get<T: IReturn>(&self, request: &T) -> Result<T::Response> {
+        self.send_dto(HTTP_GET, request).await
+    }
+
+    /// Sends a Request DTO with a POST Request.
+    pub async fn post<T: IReturn>(&self, request: &T) -> Result<T::Response> {
+        self.send_dto(HTTP_POST, request).await
+    }
+
+    /// Sends a Request DTO with a PUT Request.
+    pub async fn put<T: IReturn>(&self, request: &T) -> Result<T::Response> {
+        self.send_dto(HTTP_PUT, request).await
+    }
+
+    /// Sends a Request DTO with a PATCH Request.
+    pub async fn patch<T: IReturn>(&self, request: &T) -> Result<T::Response> {
+        self.send_dto(HTTP_PATCH, request).await
+    }
+
+    /// Sends a Request DTO with a DELETE Request.
+    pub async fn delete<T: IReturn>(&self, request: &T) -> Result<T::Response> {
+        self.send_dto(HTTP_DELETE, request).await
+    }
+
+    /// Sends a Request DTO that doesn't return a Response Body.
+    pub async fn send_void<T: IReturnVoid>(&self, request: &T) -> Result<()> {
+        let url = self.core.create_url_from_dto(T::VERB, request)?;
+        let body = request_body(T::VERB, request)?;
+        self.send_request(T::VERB, &url, body, true).await?;
+        Ok(())
+    }
+
+    /// Sends a Request DTO, returning either its typed Response or the
+    /// structured error of a failed Request.
+    pub async fn api<T: IReturn>(&self, request: &T) -> ApiResult<T::Response> {
+        match self.send(request).await {
+            Ok(response) => ApiResult::ok(response),
+            Err(err) => ApiResult::error(to_error_status(&err)),
         }
     }
 
-    /// Sets the Bearer token for authentication
-    ///
-    /// # Arguments
-    ///
-    /// * `token` - The Bearer token to use for authentication
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// use servicestack::JsonServiceClient;
-    ///
-    /// let mut client = JsonServiceClient::new("https://api.example.com");
-    /// client.set_bearer_token("your-token-here");
-    /// ```
-    pub fn set_bearer_token(&mut self, token: impl Into<String>) {
-        self.bearer_token = Some(token.into());
+    /// Sends multiple Request DTOs of the same Type in a single Request.
+    pub async fn send_all<T: IReturn>(&self, requests: &[T]) -> Result<Vec<T::Response>> {
+        if requests.is_empty() {
+            return Ok(Vec::new());
+        }
+        let url = self.core.batch_url::<T>();
+        let body = Some(serde_json::to_string(requests)?);
+        let response = self.send_request(HTTP_POST, &url, body, true).await?;
+        deserialize_response(&response)
     }
 
-    /// Clears the Bearer token
-    pub fn clear_bearer_token(&mut self) {
-        self.bearer_token = None;
+    /// Sends a Request DTO to a one-way endpoint, ignoring any Response.
+    pub async fn publish<T: IRequest>(&self, request: &T) -> Result<()> {
+        let url = self.core.oneway_url::<T>();
+        let body = Some(serde_json::to_string(request)?);
+        self.send_request(HTTP_POST, &url, body, true).await?;
+        Ok(())
     }
 
-    /// Makes a GET request to the API
-    ///
-    /// # Arguments
-    ///
-    /// * `request` - The request DTO implementing ServiceStackRequest
-    ///
-    /// # Returns
-    ///
-    /// Returns the response DTO on success
-    pub async fn get<T: ServiceStackRequest>(&self, request: T) -> Result<T::Response> {
-        self.send_request(request, "GET").await
-    }
-
-    /// Makes a POST request to the API
-    ///
-    /// # Arguments
-    ///
-    /// * `request` - The request DTO implementing ServiceStackRequest
-    ///
-    /// # Returns
-    ///
-    /// Returns the response DTO on success
-    pub async fn post<T: ServiceStackRequest>(&self, request: T) -> Result<T::Response> {
-        self.send_request(request, "POST").await
-    }
-
-    /// Makes a PUT request to the API
-    ///
-    /// # Arguments
-    ///
-    /// * `request` - The request DTO implementing ServiceStackRequest
-    ///
-    /// # Returns
-    ///
-    /// Returns the response DTO on success
-    pub async fn put<T: ServiceStackRequest>(&self, request: T) -> Result<T::Response> {
-        self.send_request(request, "PUT").await
-    }
-
-    /// Makes a DELETE request to the API
-    ///
-    /// # Arguments
-    ///
-    /// * `request` - The request DTO implementing ServiceStackRequest
-    ///
-    /// # Returns
-    ///
-    /// Returns the response DTO on success
-    pub async fn delete<T: ServiceStackRequest>(&self, request: T) -> Result<T::Response> {
-        self.send_request(request, "DELETE").await
-    }
-
-    /// Makes a PATCH request to the API
-    ///
-    /// # Arguments
-    ///
-    /// * `request` - The request DTO implementing ServiceStackRequest
-    ///
-    /// # Returns
-    ///
-    /// Returns the response DTO on success
-    pub async fn patch<T: ServiceStackRequest>(&self, request: T) -> Result<T::Response> {
-        self.send_request(request, "PATCH").await
-    }
-
-    /// Makes a request using the method specified in the request DTO
-    ///
-    /// # Arguments
-    ///
-    /// * `request` - The request DTO implementing ServiceStackRequest
-    ///
-    /// # Returns
-    ///
-    /// Returns the response DTO on success
-    pub async fn send<T: ServiceStackRequest>(&self, request: T) -> Result<T::Response> {
-        let method = request.method().as_str();
-        self.send_request(request, method).await
-    }
-
-    /// Internal method to send a request
-    async fn send_request<T: ServiceStackRequest>(
+    /// Signs in with UserName and Password credentials, using the Bearer and
+    /// Refresh Tokens returned for subsequent Requests.
+    pub async fn authenticate(
         &self,
-        request: T,
-        method: &str,
-    ) -> Result<T::Response> {
-        let path = request.path();
-        let url = format!("{}{}", self.base_url, path);
-
-        let mut request_builder = match method.to_uppercase().as_str() {
-            "GET" => self.http_client.get(&url),
-            "POST" => self.http_client.post(&url),
-            "PUT" => self.http_client.put(&url),
-            "DELETE" => self.http_client.delete(&url),
-            "PATCH" => self.http_client.patch(&url),
-            _ => {
-                return Err(ServiceStackError::Other(format!(
-                    "Unsupported HTTP method: {}",
-                    method
-                )))
-            }
+        user_name: &str,
+        password: &str,
+    ) -> Result<AuthenticateResponse> {
+        let request = Authenticate {
+            provider: Some("credentials".to_string()),
+            user_name: Some(user_name.to_string()),
+            password: Some(password.to_string()),
+            ..Default::default()
         };
-
-        // Add bearer token if set
-        if let Some(token) = &self.bearer_token {
-            request_builder = request_builder.bearer_auth(token);
+        let response = self.send(&request).await?;
+        if !response.bearer_token.is_empty() {
+            self.core
+                .set_bearer_token(Some(response.bearer_token.clone()));
         }
-
-        // For methods that support a body, add JSON body
-        if method.to_uppercase().as_str() != "GET" {
-            request_builder = request_builder.json(&request);
+        if !response.refresh_token.is_empty() {
+            self.core
+                .set_refresh_token(Some(response.refresh_token.clone()));
         }
-
-        // Send the request
-        let response = request_builder.send().await?;
-
-        // Check status code
-        let status = response.status();
-        if !status.is_success() {
-            let error_text = response.text().await.unwrap_or_default();
-            return Err(ServiceStackError::ApiError {
-                status: status.as_u16(),
-                message: error_text,
-            });
-        }
-
-        // Deserialize response
-        let response_dto = response.json::<T::Response>().await?;
-        Ok(response_dto)
+        Ok(response)
     }
 
-    /// Makes a raw API request with custom serialization
-    ///
-    /// This is a lower-level method that allows for custom request/response handling
-    ///
-    /// # Arguments
-    ///
-    /// * `method` - The HTTP method (GET, POST, etc.)
-    /// * `path` - The API endpoint path
-    /// * `body` - Optional request body (will be serialized to JSON)
-    ///
-    /// # Returns
-    ///
-    /// Returns the deserialized response
-    pub async fn request<TRequest, TResponse>(
+    // ── URL API ──
+
+    /// Sends a GET Request to a custom relative path or absolute URL.
+    pub async fn get_url<R: DeserializeOwned>(&self, path: &str) -> Result<R> {
+        let response = self.send_url_request(HTTP_GET, path, None).await?;
+        deserialize_response(&response)
+    }
+
+    /// Sends a DELETE Request to a custom relative path or absolute URL.
+    pub async fn delete_url<R: DeserializeOwned>(&self, path: &str) -> Result<R> {
+        let response = self.send_url_request(HTTP_DELETE, path, None).await?;
+        deserialize_response(&response)
+    }
+
+    /// Sends a POST Request to a custom relative path or absolute URL.
+    pub async fn post_url<R: DeserializeOwned, B: Serialize>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<R> {
+        self.send_url(HTTP_POST, path, Some(body)).await
+    }
+
+    /// Sends a PUT Request to a custom relative path or absolute URL.
+    pub async fn put_url<R: DeserializeOwned, B: Serialize>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<R> {
+        self.send_url(HTTP_PUT, path, Some(body)).await
+    }
+
+    /// Sends a PATCH Request to a custom relative path or absolute URL.
+    pub async fn patch_url<R: DeserializeOwned, B: Serialize>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<R> {
+        self.send_url(HTTP_PATCH, path, Some(body)).await
+    }
+
+    /// Sends a Request to a custom relative path or absolute URL.
+    pub async fn send_url<R: DeserializeOwned, B: Serialize>(
         &self,
         method: &str,
         path: &str,
-        body: Option<&TRequest>,
-    ) -> Result<TResponse>
-    where
-        TRequest: Serialize,
-        TResponse: DeserializeOwned,
-    {
-        let url = format!("{}{}", self.base_url, path);
-
-        let mut request_builder = match method.to_uppercase().as_str() {
-            "GET" => self.http_client.get(&url),
-            "POST" => self.http_client.post(&url),
-            "PUT" => self.http_client.put(&url),
-            "DELETE" => self.http_client.delete(&url),
-            "PATCH" => self.http_client.patch(&url),
-            _ => {
-                return Err(ServiceStackError::Other(format!(
-                    "Unsupported HTTP method: {}",
-                    method
-                )))
-            }
+        body: Option<&B>,
+    ) -> Result<R> {
+        let json = match body {
+            Some(body) if has_request_body(method) => Some(serde_json::to_string(body)?),
+            _ => None,
         };
-
-        // Add bearer token if set
-        if let Some(token) = &self.bearer_token {
-            request_builder = request_builder.bearer_auth(token);
-        }
-
-        // Add body if provided
-        if let Some(body) = body {
-            request_builder = request_builder.json(body);
-        }
-
-        // Send the request
-        let response = request_builder.send().await?;
-
-        // Check status code
-        let status = response.status();
-        if !status.is_success() {
-            let error_text = response.text().await.unwrap_or_default();
-            return Err(ServiceStackError::ApiError {
-                status: status.as_u16(),
-                message: error_text,
-            });
-        }
-
-        // Deserialize response
-        let response_dto = response.json::<TResponse>().await?;
-        Ok(response_dto)
+        let response = self.send_url_request(method, path, json).await?;
+        deserialize_response(&response)
     }
 
-    /// Returns the base URL of the client
-    pub fn base_url(&self) -> &str {
-        &self.base_url
+    /// Sends a GET Request to a custom URL, returning its raw Response Body.
+    pub async fn get_url_string(&self, path: &str) -> Result<String> {
+        self.send_url_request(HTTP_GET, path, None).await
     }
 
-    /// Returns a reference to the underlying HTTP client
-    pub fn http_client(&self) -> &Client {
-        &self.http_client
+    /// Sends a GET Request with the specified QueryString args.
+    pub async fn get_url_with<R: DeserializeOwned>(
+        &self,
+        path: &str,
+        args: &[(&str, &str)],
+    ) -> Result<R> {
+        let url = append_query_string(path, args);
+        self.get_url(&url).await
+    }
+
+    // ── File Uploads ──
+
+    /// Uploads files with a Request DTO as a `multipart/form-data` Request.
+    #[cfg(feature = "multipart")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "multipart")))]
+    pub async fn post_files_with_request<T: IReturn>(
+        &self,
+        request: &T,
+        files: Vec<UploadFile>,
+    ) -> Result<T::Response> {
+        let url = self
+            .core
+            .to_absolute_url(&self.core.create_url_from_dto(HTTP_POST, request)?);
+
+        let mut form = reqwest::multipart::Form::new();
+        if let serde_json::Value::Object(map) = serde_json::to_value(request)? {
+            for (name, value) in map {
+                if value.is_null() {
+                    continue;
+                }
+                form = form.text(name, crate::url::qs_value(&value));
+            }
+        }
+        for file in files {
+            let field_name = if file.field_name.is_empty() {
+                "file".to_string()
+            } else {
+                file.field_name.clone()
+            };
+            let mut part = reqwest::multipart::Part::bytes(file.data).file_name(
+                if file.file_name.is_empty() {
+                    "file".to_string()
+                } else {
+                    file.file_name.clone()
+                },
+            );
+            if let Some(content_type) = &file.content_type {
+                part = part.mime_str(content_type).map_err(Error::from)?;
+            }
+            form = form.part(field_name, part);
+        }
+
+        let mut req = self.http.post(&url).multipart(form);
+        req = req.header(reqwest::header::ACCEPT, MIME_TYPE_JSON);
+        if let Some(auth) = self.core.auth_header() {
+            req = req.header(reqwest::header::AUTHORIZATION, auth);
+        }
+        for (name, value) in &self.core.headers {
+            req = req.header(name, value);
+        }
+
+        let res = req.send().await?;
+        let status = res.status();
+        let body = res.text().await?;
+        if status.is_client_error() || status.is_server_error() {
+            return Err(to_error(
+                status.as_u16(),
+                status.canonical_reason().unwrap_or_default(),
+                &body,
+            ));
+        }
+        deserialize_response(&body)
+    }
+
+    // ── Internals ──
+
+    async fn send_dto<T: IReturn>(&self, method: &str, request: &T) -> Result<T::Response> {
+        let url = self.core.create_url_from_dto(method, request)?;
+        let body = request_body(method, request)?;
+        let response = self.send_request(method, &url, body, true).await?;
+        deserialize_response(&response)
+    }
+
+    async fn send_url_request(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<String>,
+    ) -> Result<String> {
+        let url = self.core.to_absolute_url(path);
+        self.send_request(method, &url, body, true).await
+    }
+
+    /// Sends the HTTP Request, returning the Response Body or an [`Error`].
+    fn send_request<'a>(
+        &'a self,
+        method: &'a str,
+        url: &'a str,
+        body: Option<String>,
+        retry_on_auth_failure: bool,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<String>> + Send + 'a>> {
+        Box::pin(async move {
+            let url = self.core.to_absolute_url(url);
+            let http_method = reqwest::Method::from_bytes(method.to_ascii_uppercase().as_bytes())
+                .unwrap_or(reqwest::Method::POST);
+
+            let mut req = self.http.request(http_method, &url);
+            req = req.header(reqwest::header::ACCEPT, crate::MIME_TYPE_JSON);
+            if let Some(json) = &body {
+                req = req
+                    .header(reqwest::header::CONTENT_TYPE, crate::MIME_TYPE_JSON)
+                    .body(json.clone());
+            }
+            if let Some(auth) = self.core.auth_header() {
+                req = req.header(reqwest::header::AUTHORIZATION, auth);
+            }
+            if let Some(user_agent) = &self.core.user_agent {
+                req = req.header(reqwest::header::USER_AGENT, user_agent);
+            }
+            for (name, value) in &self.core.headers {
+                req = req.header(name, value);
+            }
+
+            let res = req.send().await?;
+            let status = res.status();
+            let response_body = res.text().await?;
+
+            if status.as_u16() == 401
+                && retry_on_auth_failure
+                && self.refresh_access_token().await.is_ok()
+            {
+                return self.send_request(method, &url, body, false).await;
+            }
+
+            if status.is_client_error() || status.is_server_error() {
+                return Err(to_error(
+                    status.as_u16(),
+                    status.canonical_reason().unwrap_or_default(),
+                    &response_body,
+                ));
+            }
+
+            Ok(response_body)
+        })
+    }
+
+    /// Exchanges the Refresh Token for a new Bearer Token.
+    async fn refresh_access_token(&self) -> Result<()> {
+        let refresh_token = self.core.refresh_token().ok_or_else(|| {
+            to_error(401, "Unauthorized", "{\"responseStatus\":{\"errorCode\":\"Unauthorized\",\"message\":\"No Refresh Token\"}}")
+        })?;
+
+        let url = self.core.access_token_url();
+        let body = serde_json::to_string(&GetAccessToken {
+            refresh_token,
+            ..Default::default()
+        })?;
+        let response = self
+            .send_request(HTTP_POST, &url, Some(body), false)
+            .await?;
+        let res: crate::types::GetAccessTokenResponse = deserialize_response(&response)?;
+        if res.access_token.is_empty() {
+            return Err(to_error(401, "Unauthorized", ""));
+        }
+        self.core.set_bearer_token(Some(res.access_token));
+        Ok(())
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::traits::ServiceStackResponse;
-    use serde::Deserialize;
-
-    #[derive(Serialize)]
-    struct TestRequest {
-        name: String,
-    }
-
-    impl ServiceStackRequest for TestRequest {
-        type Response = TestResponse;
-
-        fn path(&self) -> String {
-            "/test".to_string()
-        }
-    }
-
-    #[derive(Deserialize, Debug, PartialEq)]
-    struct TestResponse {
-        result: String,
-    }
-
-    impl ServiceStackResponse for TestResponse {}
-
-    #[test]
-    fn test_client_creation() {
-        let client = JsonServiceClient::new("https://api.example.com");
-        assert_eq!(client.base_url(), "https://api.example.com");
-    }
-
-    #[test]
-    fn test_client_creation_with_trailing_slash() {
-        let client = JsonServiceClient::new("https://api.example.com/");
-        assert_eq!(client.base_url(), "https://api.example.com");
-    }
-
-    #[test]
-    fn test_bearer_token() {
-        let mut client = JsonServiceClient::new("https://api.example.com");
-        assert!(client.bearer_token.is_none());
-
-        client.set_bearer_token("test-token");
-        assert_eq!(client.bearer_token.as_deref(), Some("test-token"));
-
-        client.clear_bearer_token();
-        assert!(client.bearer_token.is_none());
+/// Serializes a Request DTO into the Request Body for Methods that send one.
+pub(crate) fn request_body<T: Serialize>(method: &str, request: &T) -> Result<Option<String>> {
+    if has_request_body(method) {
+        Ok(Some(serde_json::to_string(request)?))
+    } else {
+        Ok(None)
     }
 }
