@@ -262,4 +262,4 @@ cargo test --all-features -- --ignored # integration tests against test.services
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+BSD-3-Clause. See [LICENSE](LICENSE).
