@@ -15,6 +15,11 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 use std::time::Duration;
 
+/// Callback invoked when a Request returns 401 Unauthorized, letting the client
+/// re-authenticate before the Request is retried once.
+pub type OnAuthenticationRequired =
+    std::sync::Arc<dyn Fn(&JsonServiceClient) -> Result<()> + Send + Sync>;
+
 /// Sync client for consuming ServiceStack APIs.
 ///
 /// ```no_run
@@ -33,10 +38,23 @@ use std::time::Duration;
 /// # Ok(())
 /// # }
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct JsonServiceClient {
     core: ClientCore,
     http: reqwest::blocking::Client,
+    on_authentication_required: Option<OnAuthenticationRequired>,
+}
+
+impl std::fmt::Debug for JsonServiceClient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JsonServiceClient")
+            .field("base_url", &self.core.base_url)
+            .field(
+                "on_authentication_required",
+                &self.on_authentication_required.is_some(),
+            )
+            .finish()
+    }
 }
 
 impl JsonServiceClient {
@@ -63,6 +81,7 @@ impl JsonServiceClient {
         Self {
             core: ClientCore::new(base_url),
             http,
+            on_authentication_required: None,
         }
     }
 
@@ -117,6 +136,28 @@ impl JsonServiceClient {
     /// Sets the User-Agent sent with each Request.
     pub fn set_user_agent(&mut self, user_agent: &str) -> &mut Self {
         self.core.user_agent = Some(user_agent.to_string());
+        self
+    }
+
+    /// Sets the callback invoked when a Request returns 401 Unauthorized, letting
+    /// the client re-authenticate before the Request is retried once, e.g:
+    ///
+    /// ```no_run
+    /// # use servicestack::blocking::JsonServiceClient;
+    /// # let mut client = JsonServiceClient::new("https://example.org");
+    /// client.set_on_authentication_required(|client| {
+    ///     client.authenticate("username", "password")?;
+    ///     Ok(())
+    /// });
+    /// ```
+    ///
+    /// A configured Refresh Token takes precedence, the callback is only used
+    /// when no Refresh Token is set or refreshing it failed.
+    pub fn set_on_authentication_required<F>(&mut self, callback: F) -> &mut Self
+    where
+        F: Fn(&JsonServiceClient) -> Result<()> + Send + Sync + 'static,
+    {
+        self.on_authentication_required = Some(std::sync::Arc::new(callback));
         self
     }
 
@@ -319,7 +360,10 @@ impl JsonServiceClient {
         let status = res.status();
         let response_body = res.text()?;
 
-        if status.as_u16() == 401 && retry_on_auth_failure && self.refresh_access_token().is_ok() {
+        if status.as_u16() == 401
+            && retry_on_auth_failure
+            && self.on_authentication_required().is_ok()
+        {
             return self.send_request(method, &url, body, false);
         }
 
@@ -332,6 +376,20 @@ impl JsonServiceClient {
         }
 
         Ok(response_body)
+    }
+
+    /// Re-authenticates the client after a Request returned 401 Unauthorized,
+    /// using the Refresh Token when configured, otherwise the
+    /// `on_authentication_required` callback.
+    fn on_authentication_required(&self) -> Result<()> {
+        if self.core.refresh_token().is_some() {
+            return self.refresh_access_token();
+        }
+
+        match &self.on_authentication_required {
+            Some(callback) => callback(self),
+            None => Err(to_error(401, "Unauthorized", "")),
+        }
     }
 
     fn refresh_access_token(&self) -> Result<()> {

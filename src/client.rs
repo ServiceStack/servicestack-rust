@@ -30,14 +30,35 @@ pub struct UploadFile {
     pub data: Vec<u8>,
 }
 
+/// The future returned by an [`OnAuthenticationRequired`] callback.
+pub type AuthFuture = std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send>>;
+
+/// Callback invoked when a Request returns 401 Unauthorized, letting the client
+/// re-authenticate before the Request is retried once.
+pub type OnAuthenticationRequired =
+    std::sync::Arc<dyn Fn(JsonServiceClient) -> AuthFuture + Send + Sync>;
+
 /// Async client for consuming ServiceStack APIs.
 ///
 /// The client is cheap to clone and safe to share between tasks — clones share
 /// the same connection pool, cookie jar and auth tokens.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct JsonServiceClient {
     core: ClientCore,
     http: reqwest::Client,
+    on_authentication_required: Option<OnAuthenticationRequired>,
+}
+
+impl std::fmt::Debug for JsonServiceClient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JsonServiceClient")
+            .field("base_url", &self.core.base_url)
+            .field(
+                "on_authentication_required",
+                &self.on_authentication_required.is_some(),
+            )
+            .finish()
+    }
 }
 
 impl JsonServiceClient {
@@ -67,6 +88,7 @@ impl JsonServiceClient {
         Self {
             core: ClientCore::new(base_url),
             http,
+            on_authentication_required: None,
         }
     }
 
@@ -130,6 +152,30 @@ impl JsonServiceClient {
     /// defaults to this client's GetAccessToken API.
     pub fn set_refresh_token_uri(&mut self, uri: &str) -> &mut Self {
         self.core.refresh_token_uri = Some(uri.to_string());
+        self
+    }
+
+    /// Sets the callback invoked when a Request returns 401 Unauthorized, letting
+    /// the client re-authenticate before the Request is retried once, e.g:
+    ///
+    /// ```no_run
+    /// # use servicestack::JsonServiceClient;
+    /// # let mut client = JsonServiceClient::new("https://example.org");
+    /// client.set_on_authentication_required(|client| {
+    ///     Box::pin(async move {
+    ///         client.authenticate("username", "password").await?;
+    ///         Ok(())
+    ///     })
+    /// });
+    /// ```
+    ///
+    /// A configured Refresh Token takes precedence, the callback is only used
+    /// when no Refresh Token is set or refreshing it failed.
+    pub fn set_on_authentication_required<F>(&mut self, callback: F) -> &mut Self
+    where
+        F: Fn(JsonServiceClient) -> AuthFuture + Send + Sync + 'static,
+    {
+        self.on_authentication_required = Some(std::sync::Arc::new(callback));
         self
     }
 
@@ -417,7 +463,7 @@ impl JsonServiceClient {
 
             if status.as_u16() == 401
                 && retry_on_auth_failure
-                && self.refresh_access_token().await.is_ok()
+                && self.on_authentication_required().await.is_ok()
             {
                 return self.send_request(method, &url, body, false).await;
             }
@@ -432,6 +478,20 @@ impl JsonServiceClient {
 
             Ok(response_body)
         })
+    }
+
+    /// Re-authenticates the client after a Request returned 401 Unauthorized,
+    /// using the Refresh Token when configured, otherwise the
+    /// `on_authentication_required` callback.
+    async fn on_authentication_required(&self) -> Result<()> {
+        if self.core.refresh_token().is_some() {
+            return self.refresh_access_token().await;
+        }
+
+        match &self.on_authentication_required {
+            Some(callback) => callback(self.clone()).await,
+            None => Err(to_error(401, "Unauthorized", "")),
+        }
     }
 
     /// Exchanges the Refresh Token for a new Bearer Token.

@@ -225,3 +225,27 @@ fn blocking_client_sends_typed_request() {
 
     assert_eq!(res.result, "Hello, World!");
 }
+
+#[tokio::test]
+#[ignore = "integration test, run with --ignored"]
+async fn on_authentication_required_authenticates_and_retries() {
+    let client = JsonServiceClient::new(&test_url());
+
+    let mut client = client;
+    client.set_on_authentication_required(|client| {
+        Box::pin(async move {
+            client.authenticate("test", "test").await?;
+            Ok(())
+        })
+    });
+
+    // HelloSecure returns 401 until the callback signs in, then it's retried
+    let res = client
+        .send(&HelloSecure {
+            name: "World".to_string(),
+        })
+        .await
+        .expect("HelloSecure failed");
+
+    assert_eq!(res.result, "Hello, World!");
+}

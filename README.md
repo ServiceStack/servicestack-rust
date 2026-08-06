@@ -183,6 +183,28 @@ refreshed and the failed Request retried:
 client.set_refresh_token(&refresh_token);
 ```
 
+### Transparently handle 401 Unauthorized Responses
+
+If the Server returns a 401 Unauthorized Response either because the client was
+unauthenticated or its Bearer Token or API Key had expired, use
+`set_on_authentication_required` to re-configure the client before the original
+Request is automatically retried:
+
+```rust,ignore
+client.set_on_authentication_required(|client| {
+    Box::pin(async move {
+        client.authenticate("username", "password").await?;
+        Ok(())
+    })
+});
+
+// Automatically retries Requests returning 401 Responses
+let res = client.send(&Secured::default()).await?;
+```
+
+A configured Refresh Token takes precedence over the callback, which is only
+used when no Refresh Token is set or refreshing it failed.
+
 ### Batched Requests
 
 ```rust,ignore

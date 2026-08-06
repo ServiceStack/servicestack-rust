@@ -491,3 +491,119 @@ async fn returns_error_for_connection_failure() {
 
     assert!(matches!(err, servicestack::Error::Http(_)));
 }
+
+#[tokio::test]
+async fn on_authentication_required_retries_once() {
+    let mut server = mockito::Server::new_async().await;
+
+    let unauthorized = server
+        .mock("GET", mockito::Matcher::Any)
+        .match_header("authorization", mockito::Matcher::Missing)
+        .with_status(401)
+        .with_body(error_body("Unauthorized", "Unauthorized"))
+        .expect(1)
+        .create_async()
+        .await;
+
+    let authorized = server
+        .mock("GET", mockito::Matcher::Any)
+        .match_header("authorization", "Bearer TOKEN")
+        .with_status(200)
+        .with_body(r#"{"result":"Authenticated"}"#)
+        .expect(1)
+        .create_async()
+        .await;
+
+    let mut client = JsonServiceClient::new(&server.url());
+    client.set_on_authentication_required(|mut client| {
+        Box::pin(async move {
+            client.set_bearer_token("TOKEN");
+            Ok(())
+        })
+    });
+
+    let res = client.send(&Hello::default()).await.expect("send failed");
+
+    assert_eq!(res.result, "Authenticated");
+    unauthorized.assert_async().await;
+    authorized.assert_async().await;
+}
+
+#[tokio::test]
+async fn on_authentication_required_failure_returns_original_401() {
+    let mut server = mockito::Server::new_async().await;
+    server
+        .mock("GET", mockito::Matcher::Any)
+        .with_status(401)
+        .with_body(error_body("Unauthorized", "Unauthorized"))
+        .create_async()
+        .await;
+
+    let mut client = JsonServiceClient::new(&server.url());
+    client.set_on_authentication_required(|_client| {
+        Box::pin(async move {
+            Err(servicestack::Error::Serialization(
+                serde_json::from_str::<i32>("not json").unwrap_err(),
+            ))
+        })
+    });
+
+    let err = client
+        .send(&Hello::default())
+        .await
+        .expect_err("expected an error");
+
+    assert!(err.is_unauthorized());
+}
+
+#[tokio::test]
+async fn refresh_token_takes_precedence_over_callback() {
+    let mut server = mockito::Server::new_async().await;
+
+    server
+        .mock("GET", mockito::Matcher::Any)
+        .match_header("authorization", mockito::Matcher::Missing)
+        .with_status(401)
+        .with_body(error_body("Unauthorized", "Unauthorized"))
+        .create_async()
+        .await;
+
+    let get_access_token = server
+        .mock("POST", "/api/GetAccessToken")
+        .with_status(200)
+        .with_body(r#"{"accessToken":"REFRESHED"}"#)
+        .expect(1)
+        .create_async()
+        .await;
+
+    server
+        .mock("GET", mockito::Matcher::Any)
+        .match_header("authorization", "Bearer REFRESHED")
+        .with_status(200)
+        .with_body(r#"{"result":"Hello, World!"}"#)
+        .create_async()
+        .await;
+
+    let called = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = called.clone();
+
+    let mut client = JsonServiceClient::new(&server.url());
+    client.set_refresh_token("REFRESH_TOKEN");
+    client.set_on_authentication_required(move |_client| {
+        let flag = flag.clone();
+        Box::pin(async move {
+            flag.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        })
+    });
+
+    let res = client.send(&Hello::default()).await.expect("send failed");
+
+    assert_eq!(res.result, "Hello, World!");
+    assert_eq!(client.bearer_token().as_deref(), Some("REFRESHED"));
+    assert!(
+        !called.load(std::sync::atomic::Ordering::SeqCst),
+        "expected the Refresh Token to be used instead of the callback"
+    );
+    get_access_token.assert_async().await;
+}
