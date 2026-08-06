@@ -7,6 +7,7 @@
 //! Use SERVICESTACK_TEST_URL to run them against a different ServiceStack instance.
 
 use serde::{Deserialize, Serialize};
+use servicestack as ss;
 use servicestack::{IRequest, IReturn, JsonServiceClient, ResponseStatus};
 
 fn test_url() -> String {
@@ -248,4 +249,110 @@ async fn on_authentication_required_authenticates_and_retries() {
         .expect("HelloSecure failed");
 
     assert_eq!(res.result, "Hello, World!");
+}
+
+// ── AI Chat ──
+
+/// Model the ChatCompletion integration test uses, available on test.servicestack.net
+const CHAT_MODEL: &str = "openai/gpt-oss-120b";
+
+// DTOs of ServiceStack's AI Chat ChatCompletion API, an OpenAI-compatible
+// Chat Completions endpoint.
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+struct AiTextContent {
+    #[serde(rename = "type")]
+    content_type: String,
+    text: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct AiMessage {
+    role: String,
+    // Content parts are polymorphic, so they're sent as raw JSON
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content: Option<Vec<serde_json::Value>>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct ChatCompletion {
+    model: String,
+    messages: Vec<AiMessage>,
+}
+
+impl ss::IRequest for ChatCompletion {
+    const NAME: &'static str = "ChatCompletion";
+    const VERB: &'static str = ss::HTTP_POST;
+}
+impl ss::IReturn for ChatCompletion {
+    type Response = ChatResponse;
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default)]
+struct ChoiceMessage {
+    role: String,
+    content: String,
+    reasoning: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default)]
+struct Choice {
+    index: i32,
+    finish_reason: String,
+    message: ChoiceMessage,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default)]
+struct ChatResponse {
+    id: String,
+    model: String,
+    choices: Vec<Choice>,
+}
+
+#[tokio::test]
+#[ignore = "integration test, run with --ignored"]
+async fn sends_chat_completion() {
+    let client = JsonServiceClient::new(&test_url());
+
+    // The ChatCompletion API requires an authenticated User
+    client
+        .authenticate("test", "test")
+        .await
+        .expect("authenticate failed");
+
+    let request = ChatCompletion {
+        model: CHAT_MODEL.to_string(),
+        messages: vec![AiMessage {
+            role: "user".to_string(),
+            content: Some(vec![serde_json::to_value(AiTextContent {
+                content_type: "text".to_string(),
+                text: "Capital of France? Answer in 3 words".to_string(),
+            })
+            .unwrap()]),
+        }],
+    };
+
+    let res = match client.send(&request).await {
+        Ok(res) => res,
+        Err(err) => {
+            // A shared LLM can be rate limited or temporarily unavailable
+            if matches!(err.status_code(), Some(429 | 502 | 503 | 504)) {
+                eprintln!("skipping, ChatCompletion unavailable: {err}");
+                return;
+            }
+            panic!("ChatCompletion failed: {err}");
+        }
+    };
+
+    assert!(!res.choices.is_empty(), "got no choices: {res:?}");
+    assert!(
+        !res.choices[0].message.content.is_empty(),
+        "got an empty message: {res:?}"
+    );
+    assert_eq!(res.model, CHAT_MODEL);
 }
