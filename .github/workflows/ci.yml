@@ -18,7 +18,7 @@ jobs:
       matrix:
         rust: [stable, "1.75"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
         with:
@@ -40,7 +40,7 @@ jobs:
     name: Integration tests against test.servicestack.net
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --all-features -- --ignored
