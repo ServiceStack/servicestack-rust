@@ -15,7 +15,7 @@ fn error_body(error_code: &str, message: &str) -> String {
 async fn sends_get_request_in_query_string() {
     let mut server = mockito::Server::new_async().await;
     let mock = server
-        .mock("GET", "/api/Hello?name=World")
+        .mock("GET", "/api/HelloGet?id=1")
         .with_status(200)
         .with_header("content-type", "application/json")
         .with_body(r#"{"result":"Hello, World!"}"#)
@@ -24,9 +24,7 @@ async fn sends_get_request_in_query_string() {
 
     let client = JsonServiceClient::new(&server.url());
     let res = client
-        .send(&Hello {
-            name: "World".to_string(),
-        })
+        .send(&HelloGet { id: 1 })
         .await
         .expect("send failed");
 
@@ -38,9 +36,9 @@ async fn sends_get_request_in_query_string() {
 async fn sends_post_request_in_json_body() {
     let mut server = mockito::Server::new_async().await;
     let mock = server
-        .mock("POST", "/api/CreateHello")
+        .mock("POST", "/api/Hello")
         .match_header("content-type", "application/json")
-        .match_body(r#"{"name":"World"}"#)
+        .match_body(r#"{"name":"World","title":"Mr"}"#)
         .with_status(200)
         .with_body(r#"{"result":"Hello, World!"}"#)
         .create_async()
@@ -48,8 +46,9 @@ async fn sends_post_request_in_json_body() {
 
     let client = JsonServiceClient::new(&server.url());
     let res = client
-        .send(&CreateHello {
+        .send(&Hello {
             name: "World".to_string(),
+            title: "Mr".to_string(),
         })
         .await
         .expect("send failed");
@@ -125,7 +124,7 @@ async fn flattens_inherited_query_params_into_query_string() {
 async fn sends_void_request() {
     let mut server = mockito::Server::new_async().await;
     let mock = server
-        .mock("DELETE", "/api/DeleteHello?id=1")
+        .mock("DELETE", "/api/DeleteBooking?id=1")
         .with_status(200)
         .with_body("")
         .create_async()
@@ -133,7 +132,7 @@ async fn sends_void_request() {
 
     let client = JsonServiceClient::new(&server.url());
     client
-        .send_void(&DeleteHello { id: 1 })
+        .send_void(&DeleteBooking { id: 1 })
         .await
         .expect("send_void failed");
 
@@ -144,7 +143,7 @@ async fn sends_void_request() {
 async fn returns_structured_error() {
     let mut server = mockito::Server::new_async().await;
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .with_status(400)
         .with_body(error_body("NotEmpty", "'Name' must not be empty."))
         .create_async()
@@ -168,7 +167,7 @@ async fn returns_structured_error() {
 async fn returns_error_for_non_json_error_response() {
     let mut server = mockito::Server::new_async().await;
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .with_status(404)
         .with_body("<html>Not Found</html>")
         .create_async()
@@ -188,7 +187,7 @@ async fn returns_error_for_non_json_error_response() {
 async fn api_returns_error_status_instead_of_error() {
     let mut server = mockito::Server::new_async().await;
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .with_status(400)
         .with_body(error_body("NotEmpty", "'Name' must not be empty."))
         .create_async()
@@ -206,7 +205,7 @@ async fn api_returns_error_status_instead_of_error() {
 async fn api_returns_typed_response() {
     let mut server = mockito::Server::new_async().await;
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .with_status(200)
         .with_body(r#"{"result":"Hello, World!"}"#)
         .create_async()
@@ -216,6 +215,7 @@ async fn api_returns_typed_response() {
     let api = client
         .api(&Hello {
             name: "World".to_string(),
+            ..Default::default()
         })
         .await;
 
@@ -228,7 +228,7 @@ async fn api_returns_typed_response() {
 async fn sends_bearer_token_and_basic_auth() {
     let mut server = mockito::Server::new_async().await;
     let bearer = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", "Bearer TOKEN")
         .with_status(200)
         .with_body(r#"{"result":"ok"}"#)
@@ -241,7 +241,7 @@ async fn sends_bearer_token_and_basic_auth() {
     bearer.assert_async().await;
 
     let basic = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", "Basic dXNlcjpwYXNz")
         .with_status(200)
         .with_body(r#"{"result":"ok"}"#)
@@ -258,7 +258,7 @@ async fn sends_bearer_token_and_basic_auth() {
 async fn sends_custom_headers() {
     let mut server = mockito::Server::new_async().await;
     let mock = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("x-api-key", "KEY")
         .with_status(200)
         .with_body(r#"{"result":"ok"}"#)
@@ -277,7 +277,7 @@ async fn refreshes_bearer_token_and_retries() {
     let mut server = mockito::Server::new_async().await;
 
     let unauthorized = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", mockito::Matcher::Missing)
         .with_status(401)
         .with_body(error_body("Unauthorized", "Unauthorized"))
@@ -294,7 +294,7 @@ async fn refreshes_bearer_token_and_retries() {
         .await;
 
     let authorized = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", "Bearer NEW_TOKEN")
         .with_status(200)
         .with_body(r#"{"result":"Hello, World!"}"#)
@@ -308,6 +308,7 @@ async fn refreshes_bearer_token_and_retries() {
     let res = client
         .send(&Hello {
             name: "World".to_string(),
+            ..Default::default()
         })
         .await
         .expect("send failed");
@@ -323,7 +324,7 @@ async fn refreshes_bearer_token_and_retries() {
 async fn unauthorized_without_refresh_token_returns_error() {
     let mut server = mockito::Server::new_async().await;
     let mock = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .with_status(401)
         .with_body(error_body("Unauthorized", "Unauthorized"))
         .expect(1)
@@ -345,7 +346,7 @@ async fn sends_batched_requests() {
     let mut server = mockito::Server::new_async().await;
     let mock = server
         .mock("POST", "/api/Hello[]")
-        .match_body(r#"[{"name":"A"},{"name":"B"}]"#)
+        .match_body(r#"[{"name":"A","title":""},{"name":"B","title":""}]"#)
         .with_status(200)
         .with_body(r#"[{"result":"Hello, A!"},{"result":"Hello, B!"}]"#)
         .create_async()
@@ -356,9 +357,11 @@ async fn sends_batched_requests() {
         .send_all(&[
             Hello {
                 name: "A".to_string(),
+                ..Default::default()
             },
             Hello {
                 name: "B".to_string(),
+                ..Default::default()
             },
         ])
         .await
@@ -373,7 +376,7 @@ async fn sends_batched_requests() {
 async fn publishes_one_way_request() {
     let mut server = mockito::Server::new_async().await;
     let mock = server
-        .mock("POST", "/api/CreateHello")
+        .mock("POST", "/api/HelloVoid")
         .with_status(200)
         .with_body("")
         .create_async()
@@ -381,7 +384,7 @@ async fn publishes_one_way_request() {
 
     let client = JsonServiceClient::new(&server.url());
     client
-        .publish(&CreateHello {
+        .publish(&HelloVoid {
             name: "World".to_string(),
         })
         .await
@@ -466,7 +469,7 @@ async fn configures_base_paths() {
 async fn returns_error_for_invalid_json_response() {
     let mut server = mockito::Server::new_async().await;
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .with_status(200)
         .with_body("<html>not json</html>")
         .create_async()
@@ -497,7 +500,7 @@ async fn on_authentication_required_retries_once() {
     let mut server = mockito::Server::new_async().await;
 
     let unauthorized = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", mockito::Matcher::Missing)
         .with_status(401)
         .with_body(error_body("Unauthorized", "Unauthorized"))
@@ -506,7 +509,7 @@ async fn on_authentication_required_retries_once() {
         .await;
 
     let authorized = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", "Bearer TOKEN")
         .with_status(200)
         .with_body(r#"{"result":"Authenticated"}"#)
@@ -533,7 +536,7 @@ async fn on_authentication_required_retries_once() {
 async fn on_authentication_required_failure_returns_original_401() {
     let mut server = mockito::Server::new_async().await;
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .with_status(401)
         .with_body(error_body("Unauthorized", "Unauthorized"))
         .create_async()
@@ -561,7 +564,7 @@ async fn refresh_token_takes_precedence_over_callback() {
     let mut server = mockito::Server::new_async().await;
 
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", mockito::Matcher::Missing)
         .with_status(401)
         .with_body(error_body("Unauthorized", "Unauthorized"))
@@ -577,7 +580,7 @@ async fn refresh_token_takes_precedence_over_callback() {
         .await;
 
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", "Bearer REFRESHED")
         .with_status(200)
         .with_body(r#"{"result":"Hello, World!"}"#)

@@ -11,16 +11,14 @@ use servicestack::QueryDb;
 fn sends_get_request_in_query_string() {
     let mut server = mockito::Server::new();
     let mock = server
-        .mock("GET", "/api/Hello?name=World")
+        .mock("GET", "/api/HelloGet?id=1")
         .with_status(200)
         .with_body(r#"{"result":"Hello, World!"}"#)
         .create();
 
     let client = JsonServiceClient::new(&server.url());
     let res = client
-        .send(&Hello {
-            name: "World".to_string(),
-        })
+        .send(&HelloGet { id: 1 })
         .expect("send failed");
 
     assert_eq!(res.result, "Hello, World!");
@@ -31,16 +29,17 @@ fn sends_get_request_in_query_string() {
 fn sends_post_request_in_json_body() {
     let mut server = mockito::Server::new();
     let mock = server
-        .mock("POST", "/api/CreateHello")
-        .match_body(r#"{"name":"World"}"#)
+        .mock("POST", "/api/Hello")
+        .match_body(r#"{"name":"World","title":"Mr"}"#)
         .with_status(200)
         .with_body(r#"{"result":"Hello, World!"}"#)
         .create();
 
     let client = JsonServiceClient::new(&server.url());
     let res = client
-        .send(&CreateHello {
+        .send(&Hello {
             name: "World".to_string(),
+            title: "Mr".to_string(),
         })
         .expect("send failed");
 
@@ -75,14 +74,14 @@ fn infers_generic_query_response() {
 fn sends_void_request() {
     let mut server = mockito::Server::new();
     let mock = server
-        .mock("DELETE", "/api/DeleteHello?id=1")
+        .mock("DELETE", "/api/DeleteBooking?id=1")
         .with_status(200)
         .with_body("")
         .create();
 
     let client = JsonServiceClient::new(&server.url());
     client
-        .send_void(&DeleteHello { id: 1 })
+        .send_void(&DeleteBooking { id: 1 })
         .expect("send_void failed");
 
     mock.assert();
@@ -92,7 +91,7 @@ fn sends_void_request() {
 fn returns_structured_error() {
     let mut server = mockito::Server::new();
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .with_status(400)
         .with_body(
             r#"{"responseStatus":{"errorCode":"NotEmpty","message":"'Name' must not be empty.","errors":[{"errorCode":"NotEmpty","fieldName":"Name","message":"'Name' must not be empty."}]}}"#,
@@ -114,7 +113,7 @@ fn returns_structured_error() {
 fn api_returns_error_status_instead_of_error() {
     let mut server = mockito::Server::new();
     server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .with_status(400)
         .with_body(
             r#"{"responseStatus":{"errorCode":"NotEmpty","message":"'Name' must not be empty."}}"#,
@@ -132,7 +131,7 @@ fn api_returns_error_status_instead_of_error() {
 fn sends_bearer_token() {
     let mut server = mockito::Server::new();
     let mock = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", "Bearer TOKEN")
         .with_status(200)
         .with_body(r#"{"result":"ok"}"#)
@@ -150,7 +149,7 @@ fn refreshes_bearer_token_and_retries() {
     let mut server = mockito::Server::new();
 
     let unauthorized = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", mockito::Matcher::Missing)
         .with_status(401)
         .with_body(r#"{"responseStatus":{"errorCode":"Unauthorized"}}"#)
@@ -165,7 +164,7 @@ fn refreshes_bearer_token_and_retries() {
         .create();
 
     let authorized = server
-        .mock("GET", mockito::Matcher::Any)
+        .mock("POST", mockito::Matcher::Any)
         .match_header("authorization", "Bearer NEW_TOKEN")
         .with_status(200)
         .with_body(r#"{"result":"Hello, World!"}"#)
@@ -197,9 +196,11 @@ fn sends_batched_requests() {
         .send_all(&[
             Hello {
                 name: "A".to_string(),
+                ..Default::default()
             },
             Hello {
                 name: "B".to_string(),
+                ..Default::default()
             },
         ])
         .expect("send_all failed");
