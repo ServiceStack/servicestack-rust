@@ -2,7 +2,7 @@
 name = "servicestack"
 version = "0.1.2"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.88"
 authors = ["ServiceStack"]
 description = "Typed Rust Client Library for consuming ServiceStack APIs"
 license = "BSD-3-Clause"

@@ -23,7 +23,7 @@ servicestack = "0.1"
 serde = { version = "1", features = ["derive"] }
 ```
 
-Requires Rust 1.75+.
+Requires Rust 1.88+.
 
 ### Features
 
