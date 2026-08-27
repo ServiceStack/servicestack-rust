@@ -17,9 +17,7 @@ fn sends_get_request_in_query_string() {
         .create();
 
     let client = JsonServiceClient::new(&server.url());
-    let res = client
-        .send(&HelloGet { id: 1 })
-        .expect("send failed");
+    let res = client.send(&HelloGet { id: 1 }).expect("send failed");
 
     assert_eq!(res.result, "Hello, World!");
     mock.assert();

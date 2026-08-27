@@ -1,25 +1,31 @@
 /* Options:
-Date: 2026-08-06 15:17:26
+Date: 2026-08-07 02:41:40
 Version: 10.09
 Tip: To override a DTO option, remove "//" prefix before updating
 BaseUrl: https://test.servicestack.net
 
-//GlobalNamespace: 
+//GlobalNamespace:
 //MakePropertiesOptional: False
 //AddServiceStackTypes: True
 //AddResponseStatus: False
-//AddImplicitVersion: 
+//AddImplicitVersion:
 //AddDescriptionAsComments: True
-//IncludeTypes: 
-//ExcludeTypes: 
-//DefaultImports: serde::{Serialize, Deserialize},serde_json::Value,std::collections::HashMap
+//IncludeTypes:
+//ExcludeTypes:
+//DefaultImports: serde::{Deserialize, Serialize},serde_json::Value,std::collections::HashMap
 */
 
-use serde::{Serialize, Deserialize};
-use serde_json::Value;
-use std::collections::HashMap;
-use servicestack::*;
+#![allow(
+    dead_code,
+    non_camel_case_types,
+    non_snake_case,
+    clippy::upper_case_acronyms
+)]
 
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use servicestack::*;
+use std::collections::HashMap;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -454,8 +460,7 @@ pub struct HelloBase_1<T> {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct EmptyClass {
-}
+pub struct EmptyClass {}
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DayOfWeek {
@@ -825,8 +830,7 @@ pub struct RockstarAudit {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct CreateAuditBase {
-}
+pub struct CreateAuditBase {}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -837,8 +841,7 @@ pub struct CreateAuditTenantBase {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct UpdateAuditBase {
-}
+pub struct UpdateAuditBase {}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -849,8 +852,7 @@ pub struct UpdateAuditTenantBase {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct PatchAuditBase {
-}
+pub struct PatchAuditBase {}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -861,8 +863,7 @@ pub struct PatchAuditTenantBase {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct SoftDeleteAuditBase {
-}
+pub struct SoftDeleteAuditBase {}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -1209,8 +1210,7 @@ pub struct AiUsage {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct TypesGroup {
-}
+pub struct TypesGroup {}
 
 /// Text content part
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2127,7 +2127,9 @@ impl IRequest for QueryItems {
     const NAME: &'static str = "QueryItems";
     const VERB: &'static str = "GET";
 }
-impl IReturn for QueryItems { type Response = QueryResponse<Poco>; }
+impl IReturn for QueryItems {
+    type Response = QueryResponse<Poco>;
+}
 
 // Route("/channels/{Channel}/raw")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2173,7 +2175,9 @@ impl IRequest for PostChatToChannel {
     const NAME: &'static str = "PostChatToChannel";
     const VERB: &'static str = "POST";
 }
-impl IReturn for PostChatToChannel { type Response = ChatMessage; }
+impl IReturn for PostChatToChannel {
+    type Response = ChatMessage;
+}
 
 // Route("/chathistory")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2192,13 +2196,14 @@ impl IRequest for GetChatHistory {
     const NAME: &'static str = "GetChatHistory";
     const VERB: &'static str = "POST";
 }
-impl IReturn for GetChatHistory { type Response = GetChatHistoryResponse; }
+impl IReturn for GetChatHistory {
+    type Response = GetChatHistoryResponse;
+}
 
 // Route("/reset")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct ClearChatHistory {
-}
+pub struct ClearChatHistory {}
 
 impl IRequest for ClearChatHistory {
     const NAME: &'static str = "ClearChatHistory";
@@ -2209,8 +2214,7 @@ impl IReturnVoid for ClearChatHistory {}
 // Route("/reset-serverevents")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct ResetServerEvents {
-}
+pub struct ResetServerEvents {}
 
 impl IRequest for ResetServerEvents {
     const NAME: &'static str = "ResetServerEvents";
@@ -2246,14 +2250,15 @@ impl IReturnVoid for PostObjectToChannel {}
 // Route("/account")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct GetUserDetails {
-}
+pub struct GetUserDetails {}
 
 impl IRequest for GetUserDetails {
     const NAME: &'static str = "GetUserDetails";
     const VERB: &'static str = "GET";
 }
-impl IReturn for GetUserDetails { type Response = GetUserDetailsResponse; }
+impl IReturn for GetUserDetails {
+    type Response = GetUserDetailsResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2268,7 +2273,9 @@ impl IRequest for CustomHttpError {
     const NAME: &'static str = "CustomHttpError";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CustomHttpError { type Response = CustomHttpErrorResponse; }
+impl IReturn for CustomHttpError {
+    type Response = CustomHttpErrorResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2280,29 +2287,33 @@ impl IRequest for AltQueryItems {
     const NAME: &'static str = "AltQueryItems";
     const VERB: &'static str = "POST";
 }
-impl IReturn for AltQueryItems { type Response = QueryResponseAlt<Item>; }
+impl IReturn for AltQueryItems {
+    type Response = QueryResponseAlt<Item>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct GetItems {
-}
+pub struct GetItems {}
 
 impl IRequest for GetItems {
     const NAME: &'static str = "GetItems";
     const VERB: &'static str = "GET";
 }
-impl IReturn for GetItems { type Response = Items; }
+impl IReturn for GetItems {
+    type Response = Items;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct GetNakedItems {
-}
+pub struct GetNakedItems {}
 
 impl IRequest for GetNakedItems {
     const NAME: &'static str = "GetNakedItems";
     const VERB: &'static str = "GET";
 }
-impl IReturn for GetNakedItems { type Response = Vec<Item>; }
+impl IReturn for GetNakedItems {
+    type Response = Vec<Item>;
+}
 
 // ValidateRequest(Validator="IsAuthenticated")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2333,7 +2344,9 @@ impl IRequest for DeclarativeCollectiveValidationTest {
     const NAME: &'static str = "DeclarativeCollectiveValidationTest";
     const VERB: &'static str = "POST";
 }
-impl IReturn for DeclarativeCollectiveValidationTest { type Response = EmptyResponse; }
+impl IReturn for DeclarativeCollectiveValidationTest {
+    type Response = EmptyResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2351,7 +2364,9 @@ impl IRequest for DeclarativeSingleValidationTest {
     const NAME: &'static str = "DeclarativeSingleValidationTest";
     const VERB: &'static str = "POST";
 }
-impl IReturn for DeclarativeSingleValidationTest { type Response = EmptyResponse; }
+impl IReturn for DeclarativeSingleValidationTest {
+    type Response = EmptyResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2491,7 +2506,9 @@ impl IRequest for ReturnCustom400 {
     const NAME: &'static str = "ReturnCustom400";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ReturnCustom400 { type Response = ReturnCustom400Response; }
+impl IReturn for ReturnCustom400 {
+    type Response = ReturnCustom400Response;
+}
 
 // Route("/throw/{Type}")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2505,7 +2522,9 @@ impl IRequest for ThrowType {
     const NAME: &'static str = "ThrowType";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ThrowType { type Response = ThrowTypeResponse; }
+impl IReturn for ThrowType {
+    type Response = ThrowTypeResponse;
+}
 
 // Route("/throwvalidation")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2520,19 +2539,22 @@ impl IRequest for ThrowValidation {
     const NAME: &'static str = "ThrowValidation";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ThrowValidation { type Response = ThrowValidationResponse; }
+impl IReturn for ThrowValidation {
+    type Response = ThrowValidationResponse;
+}
 
 // Route("/throwbusinesserror")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct ThrowBusinessError {
-}
+pub struct ThrowBusinessError {}
 
 impl IRequest for ThrowBusinessError {
     const NAME: &'static str = "ThrowBusinessError";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ThrowBusinessError { type Response = ThrowBusinessErrorResponse; }
+impl IReturn for ThrowBusinessError {
+    type Response = ThrowBusinessErrorResponse;
+}
 
 /// Convert speech to text
 // Api(Description="Convert speech to text")
@@ -2558,7 +2580,9 @@ impl IRequest for SpeechToText {
     const NAME: &'static str = "SpeechToText";
     const VERB: &'static str = "POST";
 }
-impl IReturn for SpeechToText { type Response = TextGenerationResponse; }
+impl IReturn for SpeechToText {
+    type Response = TextGenerationResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2574,7 +2598,9 @@ impl IRequest for TestFileUploads {
     const NAME: &'static str = "TestFileUploads";
     const VERB: &'static str = "POST";
 }
-impl IReturn for TestFileUploads { type Response = TestFileUploadsResponse; }
+impl IReturn for TestFileUploads {
+    type Response = TestFileUploadsResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2600,7 +2626,9 @@ impl IRequest for GetAccount {
     const NAME: &'static str = "GetAccount";
     const VERB: &'static str = "POST";
 }
-impl IReturn for GetAccount { type Response = Account; }
+impl IReturn for GetAccount {
+    type Response = Account;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2615,7 +2643,9 @@ impl IRequest for GetProject {
     const NAME: &'static str = "GetProject";
     const VERB: &'static str = "POST";
 }
-impl IReturn for GetProject { type Response = Project; }
+impl IReturn for GetProject {
+    type Response = Project;
+}
 
 // Route("/image-stream")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2629,7 +2659,9 @@ impl IRequest for ImageAsStream {
     const NAME: &'static str = "ImageAsStream";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ImageAsStream { type Response = Vec<u8>; }
+impl IReturn for ImageAsStream {
+    type Response = Vec<u8>;
+}
 
 // Route("/image-bytes")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2643,7 +2675,9 @@ impl IRequest for ImageAsBytes {
     const NAME: &'static str = "ImageAsBytes";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ImageAsBytes { type Response = Vec<u8>; }
+impl IReturn for ImageAsBytes {
+    type Response = Vec<u8>;
+}
 
 // Route("/image-custom")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2657,7 +2691,9 @@ impl IRequest for ImageAsCustomResult {
     const NAME: &'static str = "ImageAsCustomResult";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ImageAsCustomResult { type Response = Vec<u8>; }
+impl IReturn for ImageAsCustomResult {
+    type Response = Vec<u8>;
+}
 
 // Route("/image-response")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2671,7 +2707,9 @@ impl IRequest for ImageWriteToResponse {
     const NAME: &'static str = "ImageWriteToResponse";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ImageWriteToResponse { type Response = Vec<u8>; }
+impl IReturn for ImageWriteToResponse {
+    type Response = Vec<u8>;
+}
 
 // Route("/image-file")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2685,7 +2723,9 @@ impl IRequest for ImageAsFile {
     const NAME: &'static str = "ImageAsFile";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ImageAsFile { type Response = Vec<u8>; }
+impl IReturn for ImageAsFile {
+    type Response = Vec<u8>;
+}
 
 // Route("/image-redirect")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2729,7 +2769,9 @@ impl IRequest for HelloImage {
     const NAME: &'static str = "HelloImage";
     const VERB: &'static str = "GET";
 }
-impl IReturn for HelloImage { type Response = Vec<u8>; }
+impl IReturn for HelloImage {
+    type Response = Vec<u8>;
+}
 
 // Route("/secured")
 // ValidateRequest(Validator="IsAuthenticated")
@@ -2744,7 +2786,9 @@ impl IRequest for Secured {
     const NAME: &'static str = "Secured";
     const VERB: &'static str = "POST";
 }
-impl IReturn for Secured { type Response = SecuredResponse; }
+impl IReturn for Secured {
+    type Response = SecuredResponse;
+}
 
 // Route("/jwt")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2761,7 +2805,9 @@ impl IRequest for CreateJwt {
     const NAME: &'static str = "CreateJwt";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CreateJwt { type Response = CreateJwtResponse; }
+impl IReturn for CreateJwt {
+    type Response = CreateJwtResponse;
+}
 
 // Route("/jwt-refresh")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2779,19 +2825,22 @@ impl IRequest for CreateRefreshJwt {
     const NAME: &'static str = "CreateRefreshJwt";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CreateRefreshJwt { type Response = CreateRefreshJwtResponse; }
+impl IReturn for CreateRefreshJwt {
+    type Response = CreateRefreshJwtResponse;
+}
 
 // Route("/jwt-invalidate")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct InvalidateLastAccessToken {
-}
+pub struct InvalidateLastAccessToken {}
 
 impl IRequest for InvalidateLastAccessToken {
     const NAME: &'static str = "InvalidateLastAccessToken";
     const VERB: &'static str = "POST";
 }
-impl IReturn for InvalidateLastAccessToken { type Response = EmptyResponse; }
+impl IReturn for InvalidateLastAccessToken {
+    type Response = EmptyResponse;
+}
 
 // Route("/logs")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2804,7 +2853,9 @@ impl IRequest for ViewLogs {
     const NAME: &'static str = "ViewLogs";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ViewLogs { type Response = String; }
+impl IReturn for ViewLogs {
+    type Response = String;
+}
 
 // Route("/metadatatest")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2817,7 +2868,9 @@ impl IRequest for MetadataTest {
     const NAME: &'static str = "MetadataTest";
     const VERB: &'static str = "POST";
 }
-impl IReturn for MetadataTest { type Response = MetadataTestResponse; }
+impl IReturn for MetadataTest {
+    type Response = MetadataTestResponse;
+}
 
 // Route("/metadatatest-array")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2830,19 +2883,22 @@ impl IRequest for MetadataTestArray {
     const NAME: &'static str = "MetadataTestArray";
     const VERB: &'static str = "POST";
 }
-impl IReturn for MetadataTestArray { type Response = Vec<MetadataTestChild>; }
+impl IReturn for MetadataTestArray {
+    type Response = Vec<MetadataTestChild>;
+}
 
 // Route("/example", "GET")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct GetExample {
-}
+pub struct GetExample {}
 
 impl IRequest for GetExample {
     const NAME: &'static str = "GetExample";
     const VERB: &'static str = "GET";
 }
-impl IReturn for GetExample { type Response = GetExampleResponse; }
+impl IReturn for GetExample {
+    type Response = GetExampleResponse;
+}
 
 // Route("/messages/{Id}", "GET")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2855,7 +2911,9 @@ impl IRequest for RequestMessage {
     const NAME: &'static str = "RequestMessage";
     const VERB: &'static str = "GET";
 }
-impl IReturn for RequestMessage { type Response = Message; }
+impl IReturn for RequestMessage {
+    type Response = Message;
+}
 
 // Route("/randomids")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2869,7 +2927,9 @@ impl IRequest for GetRandomIds {
     const NAME: &'static str = "GetRandomIds";
     const VERB: &'static str = "POST";
 }
-impl IReturn for GetRandomIds { type Response = GetRandomIdsResponse; }
+impl IReturn for GetRandomIds {
+    type Response = GetRandomIdsResponse;
+}
 
 // Route("/textfile-test")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -2927,7 +2987,9 @@ impl IRequest for Hello {
     const NAME: &'static str = "Hello";
     const VERB: &'static str = "POST";
 }
-impl IReturn for Hello { type Response = HelloResponse; }
+impl IReturn for Hello {
+    type Response = HelloResponse;
+}
 
 // Route("/hello-secure/{Name}")
 // ValidateRequest(Validator="IsAuthenticated")
@@ -2941,7 +3003,9 @@ impl IRequest for HelloSecure {
     const NAME: &'static str = "HelloSecure";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloSecure { type Response = HelloResponse; }
+impl IReturn for HelloSecure {
+    type Response = HelloResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2955,7 +3019,9 @@ impl IRequest for HelloWithNestedClass {
     const NAME: &'static str = "HelloWithNestedClass";
     const VERB: &'static str = "GET";
 }
-impl IReturn for HelloWithNestedClass { type Response = HelloResponse; }
+impl IReturn for HelloWithNestedClass {
+    type Response = HelloResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2967,7 +3033,9 @@ impl IRequest for HelloList {
     const NAME: &'static str = "HelloList";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloList { type Response = Vec<ListResult>; }
+impl IReturn for HelloList {
+    type Response = Vec<ListResult>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2979,7 +3047,9 @@ impl IRequest for HelloArray {
     const NAME: &'static str = "HelloArray";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloArray { type Response = Vec<ArrayResult>; }
+impl IReturn for HelloArray {
+    type Response = Vec<ArrayResult>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -2991,7 +3061,9 @@ impl IRequest for HelloMap {
     const NAME: &'static str = "HelloMap";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloMap { type Response = HashMap<String, ArrayResult>; }
+impl IReturn for HelloMap {
+    type Response = HashMap<String, ArrayResult>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3003,7 +3075,9 @@ impl IRequest for HelloQueryResponse {
     const NAME: &'static str = "HelloQueryResponse";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloQueryResponse { type Response = QueryResponse<String>; }
+impl IReturn for HelloQueryResponse {
+    type Response = QueryResponse<String>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3121,7 +3195,9 @@ impl IRequest for HelloAllTypes {
     const NAME: &'static str = "HelloAllTypes";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloAllTypes { type Response = HelloAllTypesResponse; }
+impl IReturn for HelloAllTypes {
+    type Response = HelloAllTypesResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3135,7 +3211,9 @@ impl IRequest for HelloSubAllTypes {
     const NAME: &'static str = "HelloSubAllTypes";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloSubAllTypes { type Response = SubAllTypes; }
+impl IReturn for HelloSubAllTypes {
+    type Response = SubAllTypes;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3147,7 +3225,9 @@ impl IRequest for HelloString {
     const NAME: &'static str = "HelloString";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloString { type Response = String; }
+impl IReturn for HelloString {
+    type Response = String;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3172,7 +3252,9 @@ impl IRequest for HelloWithDataContract {
     const NAME: &'static str = "HelloWithDataContract";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloWithDataContract { type Response = HelloWithDataContractResponse; }
+impl IReturn for HelloWithDataContract {
+    type Response = HelloWithDataContractResponse;
+}
 
 /// Description on HelloWithDescription type
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3185,7 +3267,9 @@ impl IRequest for HelloWithDescription {
     const NAME: &'static str = "HelloWithDescription";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloWithDescription { type Response = HelloWithDescriptionResponse; }
+impl IReturn for HelloWithDescription {
+    type Response = HelloWithDescriptionResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3199,7 +3283,9 @@ impl IRequest for HelloWithInheritance {
     const NAME: &'static str = "HelloWithInheritance";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloWithInheritance { type Response = HelloWithInheritanceResponse; }
+impl IReturn for HelloWithInheritance {
+    type Response = HelloWithInheritanceResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3239,7 +3325,9 @@ impl IRequest for HelloWithReturn {
     const NAME: &'static str = "HelloWithReturn";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloWithReturn { type Response = HelloWithAlternateReturnResponse; }
+impl IReturn for HelloWithReturn {
+    type Response = HelloWithAlternateReturnResponse;
+}
 
 // Route("/helloroute")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3252,7 +3340,9 @@ impl IRequest for HelloWithRoute {
     const NAME: &'static str = "HelloWithRoute";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloWithRoute { type Response = HelloWithRouteResponse; }
+impl IReturn for HelloWithRoute {
+    type Response = HelloWithRouteResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3264,7 +3354,9 @@ impl IRequest for HelloWithType {
     const NAME: &'static str = "HelloWithType";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloWithType { type Response = HelloWithTypeResponse; }
+impl IReturn for HelloWithType {
+    type Response = HelloWithTypeResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3284,14 +3376,15 @@ impl IReturnVoid for HelloInterface {}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct HelloInnerTypes {
-}
+pub struct HelloInnerTypes {}
 
 impl IRequest for HelloInnerTypes {
     const NAME: &'static str = "HelloInnerTypes";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloInnerTypes { type Response = HelloInnerTypesResponse; }
+impl IReturn for HelloInnerTypes {
+    type Response = HelloInnerTypesResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3316,7 +3409,9 @@ impl IRequest for HelloGet {
     const NAME: &'static str = "HelloGet";
     const VERB: &'static str = "GET";
 }
-impl IReturn for HelloGet { type Response = HelloVerbResponse; }
+impl IReturn for HelloGet {
+    type Response = HelloVerbResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3329,7 +3424,9 @@ impl IRequest for HelloPost {
     const NAME: &'static str = "HelloPost";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloPost { type Response = HelloVerbResponse; }
+impl IReturn for HelloPost {
+    type Response = HelloVerbResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3341,7 +3438,9 @@ impl IRequest for HelloPut {
     const NAME: &'static str = "HelloPut";
     const VERB: &'static str = "PUT";
 }
-impl IReturn for HelloPut { type Response = HelloVerbResponse; }
+impl IReturn for HelloPut {
+    type Response = HelloVerbResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3353,7 +3452,9 @@ impl IRequest for HelloDelete {
     const NAME: &'static str = "HelloDelete";
     const VERB: &'static str = "DELETE";
 }
-impl IReturn for HelloDelete { type Response = HelloVerbResponse; }
+impl IReturn for HelloDelete {
+    type Response = HelloVerbResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3365,7 +3466,9 @@ impl IRequest for HelloPatch {
     const NAME: &'static str = "HelloPatch";
     const VERB: &'static str = "PATCH";
 }
-impl IReturn for HelloPatch { type Response = HelloVerbResponse; }
+impl IReturn for HelloPatch {
+    type Response = HelloVerbResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3389,7 +3492,9 @@ impl IRequest for EnumRequest {
     const NAME: &'static str = "EnumRequest";
     const VERB: &'static str = "PUT";
 }
-impl IReturn for EnumRequest { type Response = EnumResponse; }
+impl IReturn for EnumRequest {
+    type Response = EnumResponse;
+}
 
 // Route("/hellozip")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3403,25 +3508,27 @@ impl IRequest for HelloZip {
     const NAME: &'static str = "HelloZip";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloZip { type Response = HelloZipResponse; }
+impl IReturn for HelloZip {
+    type Response = HelloZipResponse;
+}
 
 // Route("/ping")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct Ping {
-}
+pub struct Ping {}
 
 impl IRequest for Ping {
     const NAME: &'static str = "Ping";
     const VERB: &'static str = "POST";
 }
-impl IReturn for Ping { type Response = PingResponse; }
+impl IReturn for Ping {
+    type Response = PingResponse;
+}
 
 // Route("/reset-connections")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct ResetConnections {
-}
+pub struct ResetConnections {}
 
 impl IRequest for ResetConnections {
     const NAME: &'static str = "ResetConnections";
@@ -3432,14 +3539,15 @@ impl IReturnVoid for ResetConnections {}
 // Route("/requires-role")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct RequiresRole {
-}
+pub struct RequiresRole {}
 
 impl IRequest for RequiresRole {
     const NAME: &'static str = "RequiresRole";
     const VERB: &'static str = "POST";
 }
-impl IReturn for RequiresRole { type Response = RequiresRoleResponse; }
+impl IReturn for RequiresRole {
+    type Response = RequiresRoleResponse;
+}
 
 // Route("/return/string")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3452,7 +3560,9 @@ impl IRequest for ReturnString {
     const NAME: &'static str = "ReturnString";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ReturnString { type Response = String; }
+impl IReturn for ReturnString {
+    type Response = String;
+}
 
 // Route("/return/bytes")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3465,7 +3575,9 @@ impl IRequest for ReturnBytes {
     const NAME: &'static str = "ReturnBytes";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ReturnBytes { type Response = Vec<u8>; }
+impl IReturn for ReturnBytes {
+    type Response = Vec<u8>;
+}
 
 // Route("/return/stream")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3478,13 +3590,14 @@ impl IRequest for ReturnStream {
     const NAME: &'static str = "ReturnStream";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ReturnStream { type Response = Vec<u8>; }
+impl IReturn for ReturnStream {
+    type Response = Vec<u8>;
+}
 
 // Route("/return/json")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct ReturnJson {
-}
+pub struct ReturnJson {}
 
 impl IRequest for ReturnJson {
     const NAME: &'static str = "ReturnJson";
@@ -3495,8 +3608,7 @@ impl IReturnVoid for ReturnJson {}
 // Route("/return/json/header")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct ReturnJsonHeader {
-}
+pub struct ReturnJsonHeader {}
 
 impl IRequest for ReturnJsonHeader {
     const NAME: &'static str = "ReturnJsonHeader";
@@ -3507,8 +3619,7 @@ impl IReturnVoid for ReturnJsonHeader {}
 // Route("/write/json")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct WriteJson {
-}
+pub struct WriteJson {}
 
 impl IRequest for WriteJson {
     const NAME: &'static str = "WriteJson";
@@ -3519,26 +3630,28 @@ impl IReturnVoid for WriteJson {}
 // Route("/Request1", "GET")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct GetRequest1 {
-}
+pub struct GetRequest1 {}
 
 impl IRequest for GetRequest1 {
     const NAME: &'static str = "GetRequest1";
     const VERB: &'static str = "GET";
 }
-impl IReturn for GetRequest1 { type Response = Vec<ReturnedDto>; }
+impl IReturn for GetRequest1 {
+    type Response = Vec<ReturnedDto>;
+}
 
 // Route("/Request2", "GET")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct GetRequest2 {
-}
+pub struct GetRequest2 {}
 
 impl IRequest for GetRequest2 {
     const NAME: &'static str = "GetRequest2";
     const VERB: &'static str = "GET";
 }
-impl IReturn for GetRequest2 { type Response = Vec<ReturnedDto>; }
+impl IReturn for GetRequest2 {
+    type Response = Vec<ReturnedDto>;
+}
 
 // Route("/sendjson")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3554,7 +3667,9 @@ impl IRequest for SendJson {
     const NAME: &'static str = "SendJson";
     const VERB: &'static str = "POST";
 }
-impl IReturn for SendJson { type Response = String; }
+impl IReturn for SendJson {
+    type Response = String;
+}
 
 // Route("/sendtext")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3572,7 +3687,9 @@ impl IRequest for SendText {
     const NAME: &'static str = "SendText";
     const VERB: &'static str = "POST";
 }
-impl IReturn for SendText { type Response = String; }
+impl IReturn for SendText {
+    type Response = String;
+}
 
 // Route("/sendraw")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3590,7 +3707,9 @@ impl IRequest for SendRaw {
     const NAME: &'static str = "SendRaw";
     const VERB: &'static str = "POST";
 }
-impl IReturn for SendRaw { type Response = Vec<u8>; }
+impl IReturn for SendRaw {
+    type Response = Vec<u8>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3602,7 +3721,9 @@ impl IRequest for SendDefault {
     const NAME: &'static str = "SendDefault";
     const VERB: &'static str = "POST";
 }
-impl IReturn for SendDefault { type Response = SendVerbResponse; }
+impl IReturn for SendDefault {
+    type Response = SendVerbResponse;
+}
 
 // Route("/sendrestget/{Id}", "GET")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3615,7 +3736,9 @@ impl IRequest for SendRestGet {
     const NAME: &'static str = "SendRestGet";
     const VERB: &'static str = "GET";
 }
-impl IReturn for SendRestGet { type Response = SendVerbResponse; }
+impl IReturn for SendRestGet {
+    type Response = SendVerbResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3627,7 +3750,9 @@ impl IRequest for SendGet {
     const NAME: &'static str = "SendGet";
     const VERB: &'static str = "GET";
 }
-impl IReturn for SendGet { type Response = SendVerbResponse; }
+impl IReturn for SendGet {
+    type Response = SendVerbResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3639,7 +3764,9 @@ impl IRequest for SendPost {
     const NAME: &'static str = "SendPost";
     const VERB: &'static str = "POST";
 }
-impl IReturn for SendPost { type Response = SendVerbResponse; }
+impl IReturn for SendPost {
+    type Response = SendVerbResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3651,7 +3778,9 @@ impl IRequest for SendPut {
     const NAME: &'static str = "SendPut";
     const VERB: &'static str = "PUT";
 }
-impl IReturn for SendPut { type Response = SendVerbResponse; }
+impl IReturn for SendPut {
+    type Response = SendVerbResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3668,14 +3797,15 @@ impl IReturnVoid for SendReturnVoid {}
 // Route("/session")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct GetSession {
-}
+pub struct GetSession {}
 
 impl IRequest for GetSession {
     const NAME: &'static str = "GetSession";
     const VERB: &'static str = "POST";
 }
-impl IReturn for GetSession { type Response = GetSessionResponse; }
+impl IReturn for GetSession {
+    type Response = GetSessionResponse;
+}
 
 // Route("/session/edit/{CustomName}")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3690,7 +3820,9 @@ impl IRequest for UpdateSession {
     const NAME: &'static str = "UpdateSession";
     const VERB: &'static str = "POST";
 }
-impl IReturn for UpdateSession { type Response = GetSessionResponse; }
+impl IReturn for UpdateSession {
+    type Response = GetSessionResponse;
+}
 
 // Route("/Stuff")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -3720,7 +3852,9 @@ impl IRequest for GetStuff {
     const NAME: &'static str = "GetStuff";
     const VERB: &'static str = "POST";
 }
-impl IReturn for GetStuff { type Response = GetStuffResponse; }
+impl IReturn for GetStuff {
+    type Response = GetStuffResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3732,7 +3866,9 @@ impl IRequest for StoreLogs {
     const NAME: &'static str = "StoreLogs";
     const VERB: &'static str = "POST";
 }
-impl IReturn for StoreLogs { type Response = StoreLogsResponse; }
+impl IReturn for StoreLogs {
+    type Response = StoreLogsResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3745,49 +3881,53 @@ impl IRequest for HelloAuth {
     const NAME: &'static str = "HelloAuth";
     const VERB: &'static str = "POST";
 }
-impl IReturn for HelloAuth { type Response = HelloResponse; }
+impl IReturn for HelloAuth {
+    type Response = HelloResponse;
+}
 
 // Route("/testauth")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct TestAuth {
-}
+pub struct TestAuth {}
 
 impl IRequest for TestAuth {
     const NAME: &'static str = "TestAuth";
     const VERB: &'static str = "POST";
 }
-impl IReturn for TestAuth { type Response = TestAuthResponse; }
+impl IReturn for TestAuth {
+    type Response = TestAuthResponse;
+}
 
 // Route("/testdata/AllTypes")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct TestDataAllTypes {
-}
+pub struct TestDataAllTypes {}
 
 impl IRequest for TestDataAllTypes {
     const NAME: &'static str = "TestDataAllTypes";
     const VERB: &'static str = "POST";
 }
-impl IReturn for TestDataAllTypes { type Response = AllTypes; }
+impl IReturn for TestDataAllTypes {
+    type Response = AllTypes;
+}
 
 // Route("/testdata/AllCollectionTypes")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct TestDataAllCollectionTypes {
-}
+pub struct TestDataAllCollectionTypes {}
 
 impl IRequest for TestDataAllCollectionTypes {
     const NAME: &'static str = "TestDataAllCollectionTypes";
     const VERB: &'static str = "POST";
 }
-impl IReturn for TestDataAllCollectionTypes { type Response = AllCollectionTypes; }
+impl IReturn for TestDataAllCollectionTypes {
+    type Response = AllCollectionTypes;
+}
 
 // Route("/void-response")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct TestVoidResponse {
-}
+pub struct TestVoidResponse {}
 
 impl IRequest for TestVoidResponse {
     const NAME: &'static str = "TestVoidResponse";
@@ -3798,8 +3938,7 @@ impl IReturnVoid for TestVoidResponse {}
 // Route("/null-response")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
-pub struct TestNullResponse {
-}
+pub struct TestNullResponse {}
 
 impl IRequest for TestNullResponse {
     const NAME: &'static str = "TestNullResponse";
@@ -3897,7 +4036,9 @@ impl IRequest for ChatCompletion {
     const NAME: &'static str = "ChatCompletion";
     const VERB: &'static str = "POST";
 }
-impl IReturn for ChatCompletion { type Response = ChatResponse; }
+impl IReturn for ChatCompletion {
+    type Response = ChatResponse;
+}
 
 /// Find Bookings
 // Route("/bookings", "GET")
@@ -3915,7 +4056,9 @@ impl IRequest for QueryBookings {
     const NAME: &'static str = "QueryBookings";
     const VERB: &'static str = "GET";
 }
-impl IReturn for QueryBookings { type Response = QueryResponse<Booking>; }
+impl IReturn for QueryBookings {
+    type Response = QueryResponse<Booking>;
+}
 
 /// Find Coupons
 // Route("/coupons", "GET")
@@ -3931,7 +4074,9 @@ impl IRequest for QueryCoupons {
     const NAME: &'static str = "QueryCoupons";
     const VERB: &'static str = "GET";
 }
-impl IReturn for QueryCoupons { type Response = QueryResponse<Coupon>; }
+impl IReturn for QueryCoupons {
+    type Response = QueryResponse<Coupon>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3945,7 +4090,9 @@ impl IRequest for QueryAddresses {
     const NAME: &'static str = "QueryAddresses";
     const VERB: &'static str = "GET";
 }
-impl IReturn for QueryAddresses { type Response = QueryResponse<Address>; }
+impl IReturn for QueryAddresses {
+    type Response = QueryResponse<Address>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3960,7 +4107,9 @@ impl IRequest for QueryRockstarAudit {
     const NAME: &'static str = "QueryRockstarAudit";
     const VERB: &'static str = "GET";
 }
-impl IReturn for QueryRockstarAudit { type Response = QueryResponse<RockstarAuto>; }
+impl IReturn for QueryRockstarAudit {
+    type Response = QueryResponse<RockstarAuto>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3978,7 +4127,9 @@ impl IRequest for QueryRockstarAuditSubOr {
     const NAME: &'static str = "QueryRockstarAuditSubOr";
     const VERB: &'static str = "GET";
 }
-impl IReturn for QueryRockstarAuditSubOr { type Response = QueryResponse<RockstarAuto>; }
+impl IReturn for QueryRockstarAuditSubOr {
+    type Response = QueryResponse<RockstarAuto>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -3992,7 +4143,9 @@ impl IRequest for QueryPocoBase {
     const NAME: &'static str = "QueryPocoBase";
     const VERB: &'static str = "GET";
 }
-impl IReturn for QueryPocoBase { type Response = QueryResponse<OnlyDefinedInGenericType>; }
+impl IReturn for QueryPocoBase {
+    type Response = QueryResponse<OnlyDefinedInGenericType>;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4006,7 +4159,9 @@ impl IRequest for QueryPocoIntoBase {
     const NAME: &'static str = "QueryPocoIntoBase";
     const VERB: &'static str = "GET";
 }
-impl IReturn for QueryPocoIntoBase { type Response = QueryResponse<OnlyDefinedInGenericTypeInto>; }
+impl IReturn for QueryPocoIntoBase {
+    type Response = QueryResponse<OnlyDefinedInGenericTypeInto>;
+}
 
 // Route("/message/query/{Id}", "GET")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -4021,7 +4176,9 @@ impl IRequest for MessageQuery {
     const NAME: &'static str = "MessageQuery";
     const VERB: &'static str = "GET";
 }
-impl IReturn for MessageQuery { type Response = QueryResponse<MessageQuery>; }
+impl IReturn for MessageQuery {
+    type Response = QueryResponse<MessageQuery>;
+}
 
 // Route("/rockstars", "GET")
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -4035,7 +4192,9 @@ impl IRequest for QueryRockstars {
     const NAME: &'static str = "QueryRockstars";
     const VERB: &'static str = "GET";
 }
-impl IReturn for QueryRockstars { type Response = QueryResponse<Rockstar>; }
+impl IReturn for QueryRockstars {
+    type Response = QueryResponse<Rockstar>;
+}
 
 /// Create a new Booking
 // Route("/bookings", "POST")
@@ -4076,7 +4235,9 @@ impl IRequest for CreateBooking {
     const NAME: &'static str = "CreateBooking";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CreateBooking { type Response = IdResponse; }
+impl IReturn for CreateBooking {
+    type Response = IdResponse;
+}
 
 /// Update an existing Booking
 // Route("/booking/{Id}", "PATCH")
@@ -4123,7 +4284,9 @@ impl IRequest for UpdateBooking {
     const NAME: &'static str = "UpdateBooking";
     const VERB: &'static str = "PATCH";
 }
-impl IReturn for UpdateBooking { type Response = IdResponse; }
+impl IReturn for UpdateBooking {
+    type Response = IdResponse;
+}
 
 /// Delete a Booking
 // Route("/booking/{Id}", "DELETE")
@@ -4159,7 +4322,9 @@ impl IRequest for CreateCoupon {
     const NAME: &'static str = "CreateCoupon";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CreateCoupon { type Response = IdResponse; }
+impl IReturn for CreateCoupon {
+    type Response = IdResponse;
+}
 
 // Route("/coupons/{Id}", "PATCH")
 // ValidateRequest(Validator="HasRole(`Employee`)")
@@ -4181,7 +4346,9 @@ impl IRequest for UpdateCoupon {
     const NAME: &'static str = "UpdateCoupon";
     const VERB: &'static str = "PATCH";
 }
-impl IReturn for UpdateCoupon { type Response = IdResponse; }
+impl IReturn for UpdateCoupon {
+    type Response = IdResponse;
+}
 
 /// Delete a Coupon
 // Route("/coupons/{Id}", "DELETE")
@@ -4210,7 +4377,9 @@ impl IRequest for CreateAddress {
     const NAME: &'static str = "CreateAddress";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CreateAddress { type Response = IdResponse; }
+impl IReturn for CreateAddress {
+    type Response = IdResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4225,7 +4394,9 @@ impl IRequest for UpdateAddress {
     const NAME: &'static str = "UpdateAddress";
     const VERB: &'static str = "PATCH";
 }
-impl IReturn for UpdateAddress { type Response = IdResponse; }
+impl IReturn for UpdateAddress {
+    type Response = IdResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4238,7 +4409,9 @@ impl IRequest for CreateRockstarAudit {
     const NAME: &'static str = "CreateRockstarAudit";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CreateRockstarAudit { type Response = RockstarWithIdResponse; }
+impl IReturn for CreateRockstarAudit {
+    type Response = RockstarWithIdResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4266,7 +4439,9 @@ impl IRequest for CreateRockstarAuditTenant {
     const NAME: &'static str = "CreateRockstarAuditTenant";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CreateRockstarAuditTenant { type Response = RockstarWithIdAndResultResponse; }
+impl IReturn for CreateRockstarAuditTenant {
+    type Response = RockstarWithIdAndResultResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4287,7 +4462,9 @@ impl IRequest for UpdateRockstarAuditTenant {
     const NAME: &'static str = "UpdateRockstarAuditTenant";
     const VERB: &'static str = "PUT";
 }
-impl IReturn for UpdateRockstarAuditTenant { type Response = RockstarWithIdAndResultResponse; }
+impl IReturn for UpdateRockstarAuditTenant {
+    type Response = RockstarWithIdAndResultResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4308,7 +4485,9 @@ impl IRequest for PatchRockstarAuditTenant {
     const NAME: &'static str = "PatchRockstarAuditTenant";
     const VERB: &'static str = "PATCH";
 }
-impl IReturn for PatchRockstarAuditTenant { type Response = RockstarWithIdAndResultResponse; }
+impl IReturn for PatchRockstarAuditTenant {
+    type Response = RockstarWithIdAndResultResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4322,7 +4501,9 @@ impl IRequest for SoftDeleteAuditTenant {
     const NAME: &'static str = "SoftDeleteAuditTenant";
     const VERB: &'static str = "PUT";
 }
-impl IReturn for SoftDeleteAuditTenant { type Response = RockstarWithIdAndResultResponse; }
+impl IReturn for SoftDeleteAuditTenant {
+    type Response = RockstarWithIdAndResultResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4337,7 +4518,9 @@ impl IRequest for CreateRockstarAuditMqToken {
     const NAME: &'static str = "CreateRockstarAuditMqToken";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CreateRockstarAuditMqToken { type Response = RockstarWithIdResponse; }
+impl IReturn for CreateRockstarAuditMqToken {
+    type Response = RockstarWithIdResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4353,7 +4536,9 @@ impl IRequest for RealDeleteAuditTenant {
     const NAME: &'static str = "RealDeleteAuditTenant";
     const VERB: &'static str = "DELETE";
 }
-impl IReturn for RealDeleteAuditTenant { type Response = RockstarWithIdAndCountResponse; }
+impl IReturn for RealDeleteAuditTenant {
+    type Response = RockstarWithIdAndCountResponse;
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(default)]
@@ -4366,4 +4551,6 @@ impl IRequest for CreateRockstarVersion {
     const NAME: &'static str = "CreateRockstarVersion";
     const VERB: &'static str = "POST";
 }
-impl IReturn for CreateRockstarVersion { type Response = RockstarWithIdAndRowVersionResponse; }
+impl IReturn for CreateRockstarVersion {
+    type Response = RockstarWithIdAndRowVersionResponse;
+}
